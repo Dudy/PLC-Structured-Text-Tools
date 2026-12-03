@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.0">
+  <POU Name="MAIN" Id="{1a2b3c4d-1111-4aaa-8bbb-000000000001}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR
+    fbConveyor : FB_Conveyor;
+    stDriveState : ST_DriveState;
+    eMode : E_MachineMode := E_MachineMode.Idle;
+    uRaw : U_RawBytes;
+    fScaledSpeed : LREAL;
+    nCycleCount : UDINT;
+    bInitLogged : BOOL;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[nCycleCount := nCycleCount + 1;
+
+IF NOT bInitLogged THEN
+    ADSLOGSTR(
+        msgCtrlMask := ADSLOG_MSGTYPE_HINT OR ADSLOG_MSGTYPE_LOG,
+        msgFmtStr := 'TwinCAT PLC MAIN started on plant: %s',
+        strArg := GVL_Plant.sPlantName
+    );
+    bInitLogged := TRUE;
+END_IF
+
+fScaledSpeed := FC_ScaleValue(
+    fRawValue := 16384.0,
+    fInMin := 0.0,
+    fInMax := 32767.0,
+    fOutMin := 0.0,
+    fOutMax := GVL_Plant.fMaxLineSpeed
+);
+
+IF GVL_Plant.bEmergencyStopOk THEN
+    fbConveyor.TargetSpeed := fScaledSpeed;
+    fbConveyor(bEnable := (eMode = E_MachineMode.Auto));
+    stDriveState := fbConveyor.DriveState;
+ELSE
+    fbConveyor.Act_EmergencyStop();
+END_IF]]></ST>
+    </Implementation>
+    <LineIds Name="MAIN">
+      <LineId Id="10" Count="10" />
+      <LineId Id="22" Count="6" />
+      <LineId Id="30" Count="6" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

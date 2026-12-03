@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.0">
+  <DUT Name="E_MachineMode" Id="{1a2b3c4d-5555-4aaa-8bbb-000000000005}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+{attribute 'strict'}
+TYPE E_MachineMode :
+(
+    Idle := 0,
+    Manual := 1,
+    Auto := 2,
+    Maintenance := 3,
+    Error := 99
+) UINT;
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

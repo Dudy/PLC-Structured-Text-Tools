@@ -1,0 +1,199 @@
+<templateSet group="TwinCAT ST">
+    <template name="fb"
+              value="FUNCTION_BLOCK $NAME$&#10;VAR_INPUT&#10;    $INPUT$&#10;END_VAR&#10;VAR_OUTPUT&#10;    $OUTPUT$&#10;END_VAR&#10;VAR&#10;    $VARS$&#10;END_VAR&#10;$END$&#10;END_FUNCTION_BLOCK"
+              description="TwinCAT FUNCTION_BLOCK declaration"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="NAME" expression="" defaultValue="&quot;FB_NewBlock&quot;" alwaysStopAt="true"/>
+        <variable name="INPUT" expression="" defaultValue="" alwaysStopAt="true"/>
+        <variable name="OUTPUT" expression="" defaultValue="" alwaysStopAt="true"/>
+        <variable name="VARS" expression="" defaultValue="" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="prg"
+              value="PROGRAM $NAME$&#10;VAR&#10;    $VARS$&#10;END_VAR&#10;$END$&#10;END_PROGRAM"
+              description="TwinCAT PROGRAM declaration"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="NAME" expression="" defaultValue="&quot;PRG_NewProgram&quot;" alwaysStopAt="true"/>
+        <variable name="VARS" expression="" defaultValue="" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="fun"
+              value="FUNCTION $NAME$ : $RET_TYPE$&#10;VAR_INPUT&#10;    $INPUT$&#10;END_VAR&#10;VAR&#10;    $VARS$&#10;END_VAR&#10;$NAME$ := $RESULT$;$END$&#10;END_FUNCTION"
+              description="TwinCAT FUNCTION declaration"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="NAME" expression="" defaultValue="&quot;FC_NewFunction&quot;" alwaysStopAt="true"/>
+        <variable name="RET_TYPE" expression="" defaultValue="&quot;BOOL&quot;" alwaysStopAt="true"/>
+        <variable name="INPUT" expression="" defaultValue="" alwaysStopAt="true"/>
+        <variable name="VARS" expression="" defaultValue="" alwaysStopAt="true"/>
+        <variable name="RESULT" expression="" defaultValue="&quot;FALSE&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="gvl"
+              value="{attribute 'qualified_only'}&#10;VAR_GLOBAL&#10;    $END$&#10;END_VAR"
+              description="TwinCAT qualified_only Global Variable List (VAR_GLOBAL)"
+              toReformat="true"
+              toShortenFQNames="false">
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="struct"
+              value="TYPE $NAME$ :&#10;STRUCT&#10;    $END$&#10;END_STRUCT&#10;END_TYPE"
+              description="TwinCAT STRUCT DUT declaration"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="NAME" expression="" defaultValue="&quot;ST_NewStruct&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="enum"
+              value="{attribute 'qualified_only'}&#10;{attribute 'strict'}&#10;TYPE $NAME$ :&#10;(&#10;    $FIRST$ := 0$END$&#10;) $BASE_TYPE$;&#10;END_TYPE"
+              description="TwinCAT strict qualified_only ENUM DUT declaration"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="NAME" expression="" defaultValue="&quot;E_NewEnum&quot;" alwaysStopAt="true"/>
+        <variable name="FIRST" expression="" defaultValue="&quot;Idle&quot;" alwaysStopAt="true"/>
+        <variable name="BASE_TYPE" expression="" defaultValue="&quot;UINT&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="method"
+              value="METHOD $ACCESS$ $NAME$ : $RET_TYPE$&#10;VAR_INPUT&#10;    $INPUT$&#10;END_VAR&#10;$END$&#10;END_METHOD"
+              description="TwinCAT METHOD declaration"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="ACCESS" expression="" defaultValue="&quot;PUBLIC&quot;" alwaysStopAt="true"/>
+        <variable name="NAME" expression="" defaultValue="&quot;Execute&quot;" alwaysStopAt="true"/>
+        <variable name="RET_TYPE" expression="" defaultValue="&quot;BOOL&quot;" alwaysStopAt="true"/>
+        <variable name="INPUT" expression="" defaultValue="" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="prop"
+              value="PROPERTY $ACCESS$ $NAME$ : $TYPE$&#10;GET&#10;    $NAME$ := $FIELD$;&#10;END_GET&#10;SET&#10;    $FIELD$ := $NAME$;&#10;END_SET&#10;END_PROPERTY$END$"
+              description="TwinCAT PROPERTY with GET and SET accessors"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="ACCESS" expression="" defaultValue="&quot;PUBLIC&quot;" alwaysStopAt="true"/>
+        <variable name="NAME" expression="" defaultValue="&quot;Value&quot;" alwaysStopAt="true"/>
+        <variable name="TYPE" expression="" defaultValue="&quot;LREAL&quot;" alwaysStopAt="true"/>
+        <variable name="FIELD" expression="" defaultValue="&quot;_fValue&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="if"
+              value="IF $COND$ THEN&#10;    $END$&#10;END_IF"
+              description="IF ... THEN ... END_IF statement"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="COND" expression="" defaultValue="&quot;bCondition&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="ifelse"
+              value="IF $COND$ THEN&#10;    $THEN_BODY$&#10;ELSE&#10;    $END$&#10;END_IF"
+              description="IF ... THEN ... ELSE ... END_IF statement"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="COND" expression="" defaultValue="&quot;bCondition&quot;" alwaysStopAt="true"/>
+        <variable name="THEN_BODY" expression="" defaultValue="" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="case"
+              value="CASE $EXPR$ OF&#10;    $LABEL$:&#10;        $END$&#10;ELSE&#10;    ;&#10;END_CASE"
+              description="CASE ... OF ... ELSE ... END_CASE statement"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="EXPR" expression="" defaultValue="&quot;nState&quot;" alwaysStopAt="true"/>
+        <variable name="LABEL" expression="" defaultValue="&quot;0&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="for"
+              value="FOR $VAR$ := $START$ TO $STOP$ DO&#10;    $END$&#10;END_FOR"
+              description="FOR ... TO ... DO ... END_FOR loop"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="VAR" expression="" defaultValue="&quot;i&quot;" alwaysStopAt="true"/>
+        <variable name="START" expression="" defaultValue="&quot;0&quot;" alwaysStopAt="true"/>
+        <variable name="STOP" expression="" defaultValue="&quot;10&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="while"
+              value="WHILE $COND$ DO&#10;    $END$&#10;END_WHILE"
+              description="WHILE ... DO ... END_WHILE loop"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="COND" expression="" defaultValue="&quot;bRunning&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="repeat"
+              value="REPEAT&#10;    $END$&#10;UNTIL $COND$&#10;END_REPEAT"
+              description="REPEAT ... UNTIL ... END_REPEAT loop"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="COND" expression="" defaultValue="&quot;bDone&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="var"
+              value="VAR&#10;    $NAME$ : $TYPE$;&#10;    $END$&#10;END_VAR"
+              description="VAR ... END_VAR declaration block"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="NAME" expression="" defaultValue="&quot;nValue&quot;" alwaysStopAt="true"/>
+        <variable name="TYPE" expression="" defaultValue="&quot;DINT&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+
+    <template name="adslog"
+              value="ADSLOGSTR(msgCtrlMask := $MASK$, msgFmtStr := '$FMT$', strArg := $ARG$);$END$"
+              description="TwinCAT ADSLOGSTR diagnostic log call"
+              toReformat="true"
+              toShortenFQNames="false">
+        <variable name="MASK" expression="" defaultValue="&quot;ADSLOG_MSGTYPE_HINT OR ADSLOG_MSGTYPE_LOG&quot;" alwaysStopAt="true"/>
+        <variable name="FMT" expression="" defaultValue="&quot;Message: %s&quot;" alwaysStopAt="true"/>
+        <variable name="ARG" expression="" defaultValue="&quot;''&quot;" alwaysStopAt="true"/>
+        <context>
+            <option name="TWINCAT_ST" value="true"/>
+        </context>
+    </template>
+</templateSet>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.0">
+  <DUT Name="U_RawBytes" Id="{1a2b3c4d-6666-4aaa-8bbb-000000000006}">
+    <Declaration><![CDATA[TYPE U_RawBytes :
+UNION
+    aBytes : ARRAY[0..3] OF BYTE;
+    aWords : ARRAY[0..1] OF WORD;
+    nDword : DWORD;
+    fReal : REAL;
+END_UNION
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>

@@ -1,0 +1,728 @@
+{
+  parserClass="de.podolak.tools.twincat.st.parser.StructuredTextParser"
+  extends="com.intellij.extapi.psi.ASTWrapperPsiElement"
+
+  psiClassPrefix="St"
+  psiImplClassSuffix="Impl"
+  psiPackage="de.podolak.tools.twincat.st.psi"
+  psiImplPackage="de.podolak.tools.twincat.st.psi.impl"
+
+  elementTypeHolderClass="de.podolak.tools.twincat.st.psi.StTypes"
+  elementTypeClass="de.podolak.tools.twincat.st.psi.StElementType"
+  tokenTypeClass="de.podolak.tools.twincat.st.psi.StTokenType"
+  tokenTypeFactory="de.podolak.tools.twincat.st.psi.StTokenTypes.getTokenType"
+  psiImplUtilClass="de.podolak.tools.twincat.st.psi.StPsiImplUtil"
+
+  extends(".*_expr")=expr
+  extends(".*_stmt")=statement
+  extends(".*_type")=type_ref
+  extends(".*_type_def")=type_definition
+  consumeTokenMethod(".*_expr|expr")="consumeTokenFast"
+
+  tokens=[
+    // POU / OOP / Declaration keywords
+    KW_PROGRAM='PROGRAM'
+    KW_END_PROGRAM='END_PROGRAM'
+    KW_FUNCTION_BLOCK='FUNCTION_BLOCK'
+    KW_END_FUNCTION_BLOCK='END_FUNCTION_BLOCK'
+    KW_FUNCTION='FUNCTION'
+    KW_END_FUNCTION='END_FUNCTION'
+    KW_METHOD='METHOD'
+    KW_END_METHOD='END_METHOD'
+    KW_PROPERTY='PROPERTY'
+    KW_END_PROPERTY='END_PROPERTY'
+    KW_GET='GET'
+    KW_END_GET='END_GET'
+    KW_SET='SET'
+    KW_END_SET='END_SET'
+    KW_ACTION='ACTION'
+    KW_END_ACTION='END_ACTION'
+    KW_INTERFACE='INTERFACE'
+    KW_END_INTERFACE='END_INTERFACE'
+    KW_EXTENDS='EXTENDS'
+    KW_IMPLEMENTS='IMPLEMENTS'
+    KW_ABSTRACT='ABSTRACT'
+    KW_FINAL='FINAL'
+    KW_PUBLIC='PUBLIC'
+    KW_PRIVATE='PRIVATE'
+    KW_PROTECTED='PROTECTED'
+    KW_INTERNAL='INTERNAL'
+
+    // VAR keywords & modifiers
+    KW_VAR='VAR'
+    KW_VAR_INPUT='VAR_INPUT'
+    KW_VAR_OUTPUT='VAR_OUTPUT'
+    KW_VAR_IN_OUT='VAR_IN_OUT'
+    KW_VAR_TEMP='VAR_TEMP'
+    KW_VAR_STAT='VAR_STAT'
+    KW_VAR_INST='VAR_INST'
+    KW_VAR_GLOBAL='VAR_GLOBAL'
+    KW_VAR_EXTERNAL='VAR_EXTERNAL'
+    KW_VAR_CONSTANT='VAR_CONSTANT'
+    KW_END_VAR='END_VAR'
+    KW_CONSTANT='CONSTANT'
+    KW_RETAIN='RETAIN'
+    KW_PERSISTENT='PERSISTENT'
+    KW_AT='AT'
+
+    // DUT / Type keywords
+    KW_TYPE='TYPE'
+    KW_END_TYPE='END_TYPE'
+    KW_STRUCT='STRUCT'
+    KW_END_STRUCT='END_STRUCT'
+    KW_UNION='UNION'
+    KW_END_UNION='END_UNION'
+    KW_ARRAY='ARRAY'
+    KW_OF='OF'
+    KW_POINTER='POINTER'
+    KW_REFERENCE='REFERENCE'
+    KW_TO='TO'
+    KW_STRING='STRING'
+    KW_WSTRING='WSTRING'
+
+    // Control-flow keywords
+    KW_IF='IF'
+    KW_THEN='THEN'
+    KW_ELSIF='ELSIF'
+    KW_ELSE='ELSE'
+    KW_END_IF='END_IF'
+    KW_CASE='CASE'
+    KW_END_CASE='END_CASE'
+    KW_FOR='FOR'
+    KW_BY='BY'
+    KW_DO='DO'
+    KW_END_FOR='END_FOR'
+    KW_WHILE='WHILE'
+    KW_END_WHILE='END_WHILE'
+    KW_REPEAT='REPEAT'
+    KW_UNTIL='UNTIL'
+    KW_END_REPEAT='END_REPEAT'
+    KW_RETURN='RETURN'
+    KW_EXIT='EXIT'
+    KW_CONTINUE='CONTINUE'
+    KW_JMP='JMP'
+
+    // Logical, literal & misc keywords
+    KW_AND='AND'
+    KW_OR='OR'
+    KW_XOR='XOR'
+    KW_NOT='NOT'
+    KW_MOD='MOD'
+    KW_TRUE='TRUE'
+    KW_FALSE='FALSE'
+    KW_THIS='THIS'
+    KW_SUPER='SUPER'
+    KW_NULL='NULL'
+    KW_ADR='ADR'
+    KW_SIZEOF='SIZEOF'
+    KW_REF='REF'
+
+    // Operators & delimiters
+    ASSIGN=':='
+    OUTPUT_ASSIGN='=>'
+    REF_ASSIGN='REF='
+    RANGE='..'
+    POWER='**'
+    NEQ='<>'
+    LE='<='
+    GE='>='
+    EQ='='
+    LT='<'
+    GT='>'
+    PLUS='+'
+    MINUS='-'
+    MUL='*'
+    DIV='/'
+    LPAREN='('
+    RPAREN=')'
+    LBRACKET='['
+    RBRACKET=']'
+    DOT='.'
+    COMMA=','
+    COLON=':'
+    SEMICOLON=';'
+    CARET='^'
+    HASH='#'
+    AMP='&'
+  ]
+}
+
+// =============================================================================
+// Root & Top-Level File Items
+// =============================================================================
+
+st_file ::= file_item*
+
+private file_item ::= !<<eof>> top_level_item {
+  pin=1
+  recoverWhile=file_item_recover
+}
+
+private top_level_item ::= program_decl
+                         | function_block_decl
+                         | function_decl
+                         | interface_decl
+                         | type_decl_block
+                         | var_block
+                         | pou_member
+                         | statement
+                         | pragma
+
+private file_item_recover ::= !(<<eof>> | top_level_keyword | pou_member_keyword | var_block_keyword | PRAGMA | statement_start)
+
+// =============================================================================
+// Pragmas, Modifiers & Qualified Names
+// =============================================================================
+
+pragma ::= PRAGMA {
+  elementType="PRAGMA_DIRECTIVE"
+}
+
+access_modifier ::= KW_PUBLIC | KW_PRIVATE | KW_PROTECTED | KW_INTERNAL
+
+pou_modifier ::= access_modifier | KW_ABSTRACT | KW_FINAL
+
+qualified_name ::= IDENTIFIER (DOT IDENTIFIER)*
+
+extends_clause ::= KW_EXTENDS qualified_name { pin=1 }
+
+interface_extends_clause ::= KW_EXTENDS qualified_name (COMMA qualified_name)* { pin=1 }
+
+implements_clause ::= KW_IMPLEMENTS qualified_name (COMMA qualified_name)* { pin=1 }
+
+return_type_clause ::= COLON type_ref { pin=1 }
+
+// =============================================================================
+// POU & Interface Declarations (both projected TwinCAT and standalone .st)
+// =============================================================================
+
+program_decl ::= pragma* KW_PROGRAM pou_modifier* IDENTIFIER
+                 var_block*
+                 statement_list
+                 pou_member_list
+                 KW_END_PROGRAM? {
+  pin=2
+  mixin="de.podolak.tools.twincat.st.psi.StNamedElementImpl"
+  implements="de.podolak.tools.twincat.st.psi.StNamedElement"
+}
+
+function_block_decl ::= pragma* KW_FUNCTION_BLOCK pou_modifier* IDENTIFIER
+                        extends_clause?
+                        implements_clause?
+                        var_block*
+                        statement_list
+                        pou_member_list
+                        KW_END_FUNCTION_BLOCK? {
+  pin=2
+  mixin="de.podolak.tools.twincat.st.psi.StNamedElementImpl"
+  implements="de.podolak.tools.twincat.st.psi.StNamedElement"
+}
+
+function_decl ::= pragma* KW_FUNCTION pou_modifier* IDENTIFIER
+                  return_type_clause?
+                  var_block*
+                  statement_list
+                  KW_END_FUNCTION? {
+  pin=2
+  mixin="de.podolak.tools.twincat.st.psi.StNamedElementImpl"
+  implements="de.podolak.tools.twincat.st.psi.StNamedElement"
+}
+
+interface_decl ::= pragma* KW_INTERFACE IDENTIFIER
+                   interface_extends_clause?
+                   interface_member_list
+                   KW_END_INTERFACE? {
+  pin=2
+  mixin="de.podolak.tools.twincat.st.psi.StNamedElementImpl"
+  implements="de.podolak.tools.twincat.st.psi.StNamedElement"
+}
+
+// =============================================================================
+// POU & Interface Members (Methods, Properties, Accessors, Actions)
+// =============================================================================
+
+private pou_member ::= method_decl | property_decl | action_decl
+
+private pou_member_list ::= pou_member_item*
+
+private pou_member_item ::= !pou_member_list_stop (pou_member | pragma) {
+  pin=1
+  recoverWhile=pou_member_recover
+}
+
+private pou_member_list_stop ::= <<eof>>
+                               | top_level_keyword
+                               | var_block_keyword
+                               | KW_END_FUNCTION_BLOCK
+                               | KW_END_PROGRAM
+                               | KW_END_INTERFACE
+                               | pragma_before_top_level
+
+private pou_member_recover ::= !(<<eof>> | pou_member_keyword | top_level_keyword | var_block_keyword
+                               | KW_END_FUNCTION_BLOCK | KW_END_PROGRAM | KW_END_INTERFACE
+                               | PRAGMA)
+
+private interface_member_list ::= interface_member_item*
+
+private interface_member_item ::= !interface_member_list_stop (method_decl | property_decl | pragma) {
+  pin=1
+  recoverWhile=interface_member_recover
+}
+
+private interface_member_list_stop ::= <<eof>>
+                                     | top_level_keyword
+                                     | var_block_keyword
+                                     | KW_END_INTERFACE
+                                     | pragma_before_top_level
+
+private interface_member_recover ::= !(<<eof>> | KW_METHOD | KW_PROPERTY | top_level_keyword | var_block_keyword
+                                     | KW_END_INTERFACE | PRAGMA)
+
+method_decl ::= pragma* KW_METHOD pou_modifier* IDENTIFIER
+                return_type_clause?
+                var_block*
+                statement_list
+                KW_END_METHOD {
+  pin=2
+  mixin="de.podolak.tools.twincat.st.psi.StNamedElementImpl"
+  implements="de.podolak.tools.twincat.st.psi.StNamedElement"
+}
+
+property_decl ::= pragma* KW_PROPERTY pou_modifier* IDENTIFIER
+                  return_type_clause?
+                  property_accessor_item*
+                  KW_END_PROPERTY {
+  pin=2
+  mixin="de.podolak.tools.twincat.st.psi.StNamedElementImpl"
+  implements="de.podolak.tools.twincat.st.psi.StNamedElement"
+}
+
+private property_accessor_item ::= !property_body_end (property_get_decl | property_set_decl | pragma) {
+  pin=1
+  recoverWhile=property_accessor_recover
+}
+
+private property_body_end ::= <<eof>> | KW_END_PROPERTY | pou_member_keyword | top_level_keyword
+                            | KW_END_FUNCTION_BLOCK | KW_END_PROGRAM | KW_END_INTERFACE
+
+private property_accessor_recover ::= !(property_body_end | KW_GET | KW_SET | PRAGMA)
+
+property_get_decl ::= pragma* KW_GET access_modifier*
+                      var_block*
+                      statement_list
+                      KW_END_GET {
+  pin=2
+}
+
+property_set_decl ::= pragma* KW_SET access_modifier*
+                      var_block*
+                      statement_list
+                      KW_END_SET {
+  pin=2
+}
+
+action_decl ::= pragma* KW_ACTION IDENTIFIER COLON?
+                statement_list
+                KW_END_ACTION {
+  pin=2
+  mixin="de.podolak.tools.twincat.st.psi.StNamedElementImpl"
+  implements="de.podolak.tools.twincat.st.psi.StNamedElement"
+}
+
+// =============================================================================
+// DUT / TYPE Declarations (STRUCT, UNION, ENUM, ALIAS)
+// =============================================================================
+
+type_decl_block ::= pragma* KW_TYPE type_decl_item* KW_END_TYPE SEMICOLON? {
+  pin=2
+}
+
+private type_decl_item ::= !type_decl_end (type_definition | pragma) {
+  pin=1
+  recoverWhile=type_decl_item_recover
+}
+
+private type_decl_end ::= <<eof>> | KW_END_TYPE | top_level_keyword | pou_member_keyword | var_block_keyword
+
+private type_decl_item_recover ::= !(type_decl_end | IDENTIFIER | PRAGMA)
+
+type_definition ::= struct_type_def
+                  | union_type_def
+                  | enum_type_def
+                  | alias_type_def {
+  mixin="de.podolak.tools.twincat.st.psi.StNamedElementImpl"
+  implements="de.podolak.tools.twincat.st.psi.StNamedElement"
+}
+
+struct_type_def ::= pragma* IDENTIFIER extends_clause? COLON KW_STRUCT
+                    struct_field_item*
+                    KW_END_STRUCT SEMICOLON? {
+  pin=5
+}
+
+private struct_field_item ::= !struct_end (var_decl | pragma) {
+  pin=1
+  recoverWhile=struct_field_recover
+}
+
+private struct_end ::= <<eof>> | KW_END_STRUCT | KW_END_TYPE | top_level_keyword | pou_member_keyword | var_block_keyword
+
+private struct_field_recover ::= !(struct_end | IDENTIFIER | PRAGMA)
+
+union_type_def ::= pragma* IDENTIFIER COLON KW_UNION
+                   union_field_item*
+                   KW_END_UNION SEMICOLON? {
+  pin=4
+}
+
+private union_field_item ::= !union_end (var_decl | pragma) {
+  pin=1
+  recoverWhile=union_field_recover
+}
+
+private union_end ::= <<eof>> | KW_END_UNION | KW_END_TYPE | top_level_keyword | pou_member_keyword | var_block_keyword
+
+private union_field_recover ::= !(union_end | IDENTIFIER | PRAGMA)
+
+enum_type_def ::= pragma* IDENTIFIER COLON LPAREN
+                  enum_value_list?
+                  RPAREN
+                  type_ref?
+                  (ASSIGN initializer)?
+                  SEMICOLON? {
+  pin=4
+}
+
+private enum_value_list ::= enum_value (COMMA enum_value)* COMMA?
+
+enum_value ::= pragma* IDENTIFIER (ASSIGN expr)? {
+  pin=2
+  mixin="de.podolak.tools.twincat.st.psi.StNamedElementImpl"
+  implements="de.podolak.tools.twincat.st.psi.StNamedElement"
+}
+
+alias_type_def ::= pragma* IDENTIFIER COLON type_ref (ASSIGN initializer)? SEMICOLON? {
+  pin=3
+}
+
+// =============================================================================
+// VAR Blocks & Variable Declarations
+// =============================================================================
+
+var_block ::= pragma* var_block_header var_block_item* KW_END_VAR {
+  pin=2
+}
+
+var_block_header ::= var_block_keyword var_qualifier* {
+  pin=1
+}
+
+private var_block_keyword ::= KW_VAR | KW_VAR_INPUT | KW_VAR_OUTPUT | KW_VAR_IN_OUT
+                            | KW_VAR_TEMP | KW_VAR_STAT | KW_VAR_INST
+                            | KW_VAR_GLOBAL | KW_VAR_EXTERNAL | KW_VAR_CONSTANT
+
+var_qualifier ::= KW_CONSTANT | KW_RETAIN | KW_PERSISTENT | access_modifier
+
+private var_block_item ::= !var_block_end (var_decl | pragma) {
+  pin=1
+  recoverWhile=var_block_item_recover
+}
+
+private var_block_end ::= <<eof>> | KW_END_VAR | var_block_keyword | top_level_keyword | pou_member_keyword
+                        | KW_END_PROGRAM | KW_END_FUNCTION_BLOCK | KW_END_FUNCTION
+                        | KW_END_METHOD | KW_END_PROPERTY | KW_END_GET | KW_END_SET | KW_END_INTERFACE
+
+private var_block_item_recover ::= !(var_block_end | IDENTIFIER | PRAGMA)
+
+var_decl ::= pragma* var_name_list at_clause? COLON type_ref var_initializer_clause? SEMICOLON {
+  pin=2
+}
+
+private var_name_list ::= var_name_decl (COMMA var_name_decl)*
+
+var_name_decl ::= IDENTIFIER {
+  mixin="de.podolak.tools.twincat.st.psi.StNamedElementImpl"
+  implements="de.podolak.tools.twincat.st.psi.StNamedElement"
+}
+
+at_clause ::= KW_AT DIRECT_ADDRESS { pin=1 }
+
+var_initializer_clause ::= (ASSIGN | REF_ASSIGN) initializer { pin=1 }
+
+// =============================================================================
+// Type References & Initializers
+// =============================================================================
+
+type_ref ::= array_type
+           | pointer_type
+           | reference_type
+           | string_type
+           | elementary_type
+           | named_type
+
+array_type ::= KW_ARRAY LBRACKET array_dim (COMMA array_dim)* RBRACKET KW_OF type_ref { pin=1 }
+
+array_dim ::= MUL | expr (RANGE expr)?
+
+pointer_type ::= KW_POINTER KW_TO type_ref { pin=1 }
+
+reference_type ::= KW_REFERENCE KW_TO type_ref { pin=1 }
+
+string_type ::= (KW_STRING | KW_WSTRING) string_length_spec?
+
+private string_length_spec ::= LPAREN expr RPAREN | LBRACKET expr RBRACKET
+
+elementary_type ::= BUILTIN_TYPE subrange_spec?
+
+private subrange_spec ::= LPAREN expr RANGE expr RPAREN
+
+named_type ::= qualified_name (subrange_spec | LPAREN call_arg_list? RPAREN)?
+
+initializer ::= array_init | struct_init | expr
+
+array_init ::= LBRACKET (array_init_item (COMMA array_init_item)* COMMA?)? RBRACKET { pin=1 }
+
+private array_init_item ::= array_repeat_init | initializer
+
+array_repeat_init ::= INT_LITERAL LPAREN initializer (COMMA initializer)* RPAREN { pin=2 }
+
+struct_init ::= LPAREN (RPAREN | struct_init_entry (COMMA struct_init_entry)* COMMA? RPAREN)
+
+struct_init_entry ::= IDENTIFIER ASSIGN initializer { pin=2 }
+
+// =============================================================================
+// Statements & Control Flow
+// =============================================================================
+
+statement ::= if_stmt
+            | case_stmt
+            | for_stmt
+            | while_stmt
+            | repeat_stmt
+            | return_stmt
+            | exit_stmt
+            | continue_stmt
+            | jmp_stmt
+            | empty_stmt
+            | pragma_stmt
+            | assignment_or_call_stmt
+
+private statement_list ::= statement_item*
+
+private statement_item ::= !statement_list_stop statement {
+  pin=1
+  recoverWhile=statement_recover
+}
+
+if_stmt ::= KW_IF expr KW_THEN statement_list
+            elsif_clause*
+            else_clause?
+            KW_END_IF SEMICOLON? {
+  pin=1
+}
+
+elsif_clause ::= KW_ELSIF expr KW_THEN statement_list { pin=1 }
+
+else_clause ::= KW_ELSE statement_list { pin=1 }
+
+case_stmt ::= KW_CASE expr KW_OF
+              case_branch*
+              else_clause?
+              KW_END_CASE SEMICOLON? {
+  pin=1
+}
+
+case_branch ::= pragma* case_label_list COLON case_statement_list {
+  pin=3
+  recoverWhile=case_branch_recover
+}
+
+private case_label_list ::= case_label (COMMA case_label)*
+
+case_label ::= expr (RANGE expr)?
+
+private case_branch_lookahead ::= pragma* case_label_list COLON
+
+private case_statement_list ::= case_statement_item*
+
+private case_statement_item ::= !case_statement_stop statement {
+  pin=1
+  recoverWhile=case_statement_recover
+}
+
+for_stmt ::= KW_FOR IDENTIFIER ASSIGN expr KW_TO expr for_by_clause? KW_DO
+             statement_list
+             KW_END_FOR SEMICOLON? {
+  pin=1
+}
+
+for_by_clause ::= KW_BY expr { pin=1 }
+
+while_stmt ::= KW_WHILE expr KW_DO
+               statement_list
+               KW_END_WHILE SEMICOLON? {
+  pin=1
+}
+
+repeat_stmt ::= KW_REPEAT
+                statement_list
+                KW_UNTIL expr
+                KW_END_REPEAT SEMICOLON? {
+  pin=1
+}
+
+return_stmt ::= KW_RETURN SEMICOLON { pin=1 }
+
+exit_stmt ::= KW_EXIT SEMICOLON { pin=1 }
+
+continue_stmt ::= KW_CONTINUE SEMICOLON { pin=1 }
+
+jmp_stmt ::= KW_JMP IDENTIFIER SEMICOLON { pin=1 }
+
+empty_stmt ::= SEMICOLON
+
+pragma_stmt ::= !pragma_before_decl PRAGMA
+
+assignment_or_call_stmt ::= expr assignment_tail* SEMICOLON { pin=1 }
+
+assignment_tail ::= (ASSIGN | REF_ASSIGN) expr { pin=1 }
+
+// =============================================================================
+// Expressions (IEC 61131-3 & TwinCAT 3.1 Precedence Hierarchy)
+// =============================================================================
+
+expr ::= or_expr
+       | xor_expr
+       | and_expr
+       | equality_expr
+       | relational_expr
+       | additive_expr
+       | multiplicative_expr
+       | power_expr
+       | unary_expr
+       | postfix_group
+       | primary_group
+
+or_expr ::= expr KW_OR expr { pin=2 }
+xor_expr ::= expr KW_XOR expr { pin=2 }
+and_expr ::= expr (KW_AND | AMP) expr { pin=2 }
+equality_expr ::= expr (EQ | NEQ) expr { pin=2 }
+relational_expr ::= expr (LT | LE | GT | GE) expr { pin=2 }
+additive_expr ::= expr (PLUS | MINUS) expr { pin=2 }
+multiplicative_expr ::= expr (MUL | DIV | KW_MOD) expr { pin=2 }
+power_expr ::= expr POWER expr { pin=2 rightAssociative=true }
+unary_expr ::= (PLUS | MINUS | KW_NOT) expr
+
+private postfix_group ::= member_access_expr
+                        | enum_access_expr
+                        | index_access_expr
+                        | deref_expr
+                        | call_expr
+
+member_access_expr ::= expr member_access_tail
+private member_access_tail ::= DOT (IDENTIFIER | INT_LITERAL) { pin=1 }
+
+enum_access_expr ::= expr enum_access_tail
+private enum_access_tail ::= HASH IDENTIFIER { pin=1 }
+
+index_access_expr ::= expr index_access_tail
+private index_access_tail ::= LBRACKET expr (COMMA expr)* RBRACKET { pin=1 }
+
+deref_expr ::= expr CARET
+
+call_expr ::= expr call_tail
+private call_tail ::= LPAREN call_arg_list? RPAREN { pin=1 }
+
+private primary_group ::= builtin_call_expr
+                        | typed_literal_expr
+                        | type_cast_expr
+                        | literal_expr
+                        | this_expr
+                        | super_expr
+                        | global_ref_expr
+                        | ref_expr
+                        | paren_expr
+
+builtin_call_expr ::= (KW_ADR | KW_REF | KW_SIZEOF) LPAREN builtin_call_arg RPAREN { pin=2 }
+private builtin_call_arg ::= expr | type_ref
+
+typed_literal_expr ::= (BUILTIN_TYPE | KW_STRING | KW_WSTRING) HASH (KW_TRUE | KW_FALSE | STRING_LITERAL | WSTRING_LITERAL | INT_LITERAL | REAL_LITERAL | IDENTIFIER) { pin=2 }
+
+type_cast_expr ::= (BUILTIN_TYPE | KW_STRING | KW_WSTRING) LPAREN call_arg_list? RPAREN { pin=2 }
+
+literal_expr ::= INT_LITERAL
+               | REAL_LITERAL
+               | TIME_LITERAL
+               | STRING_LITERAL
+               | WSTRING_LITERAL
+               | KW_TRUE
+               | KW_FALSE
+               | KW_NULL
+               | DIRECT_ADDRESS
+
+this_expr ::= KW_THIS
+
+super_expr ::= KW_SUPER
+
+global_ref_expr ::= DOT IDENTIFIER { pin=1 }
+
+ref_expr ::= IDENTIFIER
+
+paren_expr ::= LPAREN paren_inner RPAREN { pin=1 }
+private paren_inner ::= expr
+
+call_arg_list ::= call_arg (COMMA call_arg)*
+
+call_arg ::= named_output_arg
+           | named_input_arg
+           | named_ref_arg
+           | expr
+           | type_ref
+
+named_output_arg ::= KW_NOT? IDENTIFIER OUTPUT_ASSIGN expr? { pin=3 }
+
+named_input_arg ::= IDENTIFIER ASSIGN expr { pin=2 }
+
+named_ref_arg ::= IDENTIFIER REF_ASSIGN expr { pin=2 }
+
+// =============================================================================
+// Shared Recovery & Boundary Predicates
+// =============================================================================
+
+private pou_member_keyword ::= KW_METHOD | KW_PROPERTY | KW_ACTION
+
+private top_level_keyword ::= KW_PROGRAM | KW_FUNCTION_BLOCK | KW_FUNCTION | KW_INTERFACE | KW_TYPE
+
+private pragma_before_top_level ::= PRAGMA+ (top_level_keyword | var_block_keyword)
+
+private pragma_before_decl ::= PRAGMA+ (top_level_keyword | pou_member_keyword | var_block_keyword | KW_GET | KW_SET)
+
+private statement_list_stop ::= <<eof>>
+                              | KW_END_IF | KW_ELSIF | KW_ELSE
+                              | KW_END_CASE
+                              | KW_END_FOR | KW_END_WHILE | KW_UNTIL | KW_END_REPEAT
+                              | KW_END_PROGRAM | KW_END_FUNCTION_BLOCK | KW_END_FUNCTION
+                              | KW_END_METHOD | KW_END_PROPERTY | KW_END_GET | KW_END_SET | KW_END_ACTION
+                              | KW_END_INTERFACE | KW_END_TYPE | KW_END_VAR
+                              | pou_member_keyword | top_level_keyword | var_block_keyword
+                              | KW_GET | KW_SET
+                              | pragma_before_decl
+
+private statement_start ::= KW_IF | KW_CASE | KW_FOR | KW_WHILE | KW_REPEAT
+                          | KW_RETURN | KW_EXIT | KW_CONTINUE | KW_JMP
+                          | SEMICOLON | PRAGMA
+                          | IDENTIFIER | KW_THIS | KW_SUPER | DIRECT_ADDRESS
+                          | INT_LITERAL | REAL_LITERAL | TIME_LITERAL | STRING_LITERAL | WSTRING_LITERAL
+                          | KW_TRUE | KW_FALSE | KW_NULL
+                          | PLUS | MINUS | KW_NOT | LPAREN
+                          | (DOT IDENTIFIER)
+                          | ((KW_ADR | KW_SIZEOF | KW_REF) LPAREN)
+                          | ((BUILTIN_TYPE | KW_STRING | KW_WSTRING) (LPAREN | HASH))
+
+private statement_recover ::= !(statement_list_stop | statement_start)
+
+private case_statement_stop ::= statement_list_stop | case_branch_lookahead
+
+private case_statement_recover ::= !(case_statement_stop | statement_start)
+
+private case_branch_recover ::= !(case_branch_lookahead | KW_ELSE | KW_END_CASE | statement_list_stop)

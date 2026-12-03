@@ -1,0 +1,198 @@
+<idea-plugin url="https://github.com/Dudy/PLC-Structured-Text-Tools">
+    <id>de.twincat.st.plugin</id>
+    <name>PLC Structured Text Tools</name>
+    <vendor email="PLC-Structured-Text-Tools@proton.me" url="https://github.com/Dudy/PLC-Structured-Text-Tools">Dudy</vendor>
+
+    <description><![CDATA[
+    Language and toolchain support for Beckhoff TwinCAT 3.1 (Build 4026) Structured Text (IEC 61131-3) in IntelliJ IDEA,
+    including plain-text ST projection and lossless XML synchronization for .TcPOU, .TcDUT, .TcGVL, .plcproj, and .st files,
+    syntax highlighting, formatting, structure view, cross-file navigation, completion, inspections, safe rename refactoring,
+    TwinCAT XAE build integration, and live ADS runtime logging.
+    ]]></description>
+
+    <change-notes><![CDATA[
+    <p>Initial Marketplace release. Edit TwinCAT PLC objects as Structured Text, navigate and rename symbols across files, run TwinCAT XAE builds, and inspect live ADS logs.</p>
+    ]]></change-notes>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.jna</depends>
+    <depends>com.intellij.modules.buildView</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType
+            name="TwinCAT ST"
+            implementationClass="de.podolak.tools.twincat.st.lang.StFileType"
+            fieldName="INSTANCE"
+            language="TwinCatST"
+            extensions="st"/>
+        <fileType
+            name="TwinCAT POU"
+            implementationClass="de.podolak.tools.twincat.st.lang.TcPouFileType"
+            fieldName="INSTANCE"
+            extensions="TcPOU;tcpou"/>
+        <fileType
+            name="TwinCAT DUT"
+            implementationClass="de.podolak.tools.twincat.st.lang.TcDutFileType"
+            fieldName="INSTANCE"
+            extensions="TcDUT;tcdut"/>
+        <fileType
+            name="TwinCAT GVL"
+            implementationClass="de.podolak.tools.twincat.st.lang.TcGvlFileType"
+            fieldName="INSTANCE"
+            extensions="TcGVL;tcgvl"/>
+        <fileType
+            name="TwinCAT PLC Project"
+            implementationClass="de.podolak.tools.twincat.st.lang.TcPlcProjFileType"
+            fieldName="INSTANCE"
+            extensions="plcproj"/>
+
+        <iconProvider implementation="de.podolak.tools.twincat.st.lang.TcIconProvider"/>
+        <fileIconProvider implementation="de.podolak.tools.twincat.st.lang.TcIconProvider"/>
+
+        <applicationConfigurable
+            parentId="tools"
+            instance="de.podolak.tools.twincat.st.settings.TcSettingsConfigurable"
+            id="de.twincat.st.settings"
+            displayName="TwinCAT 3.1 ST"/>
+
+        <lang.parserDefinition
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.parser.StParserDefinition"/>
+
+        <!-- WP-11: Syntax Highlighting, Color Settings, Brace Matcher, Commenter & Folding -->
+        <lang.syntaxHighlighterFactory
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.editor.StSyntaxHighlighterFactory"/>
+        <colorSettingsPage
+            implementation="de.podolak.tools.twincat.st.editor.StColorSettingsPage"/>
+        <lang.braceMatcher
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.editor.StBraceMatcher"/>
+        <lang.commenter
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.editor.StCommenter"/>
+        <lang.foldingBuilder
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.editor.StFoldingBuilder"/>
+
+        <!-- WP-12: Formatter, Code Style, Structure View, Breadcrumbs & Live Templates -->
+        <lang.formatter
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.editor.StFormattingModelBuilder"/>
+        <langCodeStyleSettingsProvider
+            implementation="de.podolak.tools.twincat.st.editor.StLanguageCodeStyleSettingsProvider"/>
+        <lang.psiStructureViewFactory
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.editor.StStructureViewFactory"/>
+        <breadcrumbsInfoProvider
+            implementation="de.podolak.tools.twincat.st.editor.StBreadcrumbsProvider"/>
+        <liveTemplateContext
+            contextId="TWINCAT_ST"
+            implementation="de.podolak.tools.twincat.st.editor.StLiveTemplateContext"/>
+        <defaultLiveTemplates
+            file="/liveTemplates/TwinCatSt.xml"/>
+
+        <!-- WP-13: Projected Plain-Text ST Editor & Optional Raw XML Tab -->
+        <fileEditorProvider
+            implementation="de.podolak.tools.twincat.st.editor.TcStFileEditorProvider"/>
+
+        <!-- WP-24: IntelliJ Standard Build & TwinCAT Run Configuration -->
+        <projectTaskRunner
+            implementation="de.podolak.tools.twincat.st.build.TcProjectTaskRunner"/>
+        <configurationType
+            implementation="de.podolak.tools.twincat.st.build.TcRunConfigurationType"/>
+
+        <!-- WP-14: Bidirectional ST <-> XML Save Sync & Conflict Banner -->
+        <editorNotificationProvider
+            implementation="de.podolak.tools.twincat.st.editor.TcSyncBannerProvider"/>
+
+        <!-- WP-17: Reference Resolution, Go-To-Definition, Find Usages & Quick-Doc -->
+        <psi.referenceContributor
+            language="TwinCatST"
+            implementation="de.podolak.tools.twincat.st.resolve.StReferenceContributor"/>
+        <gotoDeclarationHandler
+            implementation="de.podolak.tools.twincat.st.resolve.StGotoDeclarationHandler"/>
+        <lang.findUsagesProvider
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.resolve.StFindUsagesProvider"/>
+        <lang.documentationProvider
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.resolve.StDocumentationProvider"/>
+
+        <!-- WP-18: Code Completion, Parameter Info & Declarative Inlay Hints -->
+        <completion.contributor
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.completion.StCompletionContributor"/>
+        <codeInsight.parameterInfo
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.completion.StParameterInfoHandler"/>
+        <codeInsight.declarativeInlayProvider
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.completion.StInlayHintsProvider"
+            isEnabledByDefault="true"
+            group="PARAMETERS_GROUP"
+            providerId="twincat.st.parameter.hints"
+            bundle="messages.TwinCatStBundle"
+            nameKey="inlay.twincat.st.parameter.hints.name"
+            descriptionKey="inlay.twincat.st.parameter.hints.description"/>
+
+        <!-- WP-19: ST Semantic Annotator & Inspections -->
+        <annotator
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.inspections.StSemanticAnnotator"/>
+        <localInspection
+            language="TwinCatST"
+            shortName="StVarOrderConvention"
+            displayName="VAR block placed after statements"
+            groupName="TwinCAT Structured Text"
+            enabledByDefault="true"
+            level="WARNING"
+            implementationClass="de.podolak.tools.twincat.st.inspections.VarOrderConventionInspection"/>
+        <localInspection
+            language="TwinCatST"
+            shortName="StCommonPitfalls"
+            displayName="Common Structured Text pitfalls"
+            groupName="TwinCAT Structured Text"
+            enabledByDefault="true"
+            level="WARNING"
+            implementationClass="de.podolak.tools.twincat.st.inspections.StCommonPitfallsInspection"/>
+
+        <!-- WP-27: TwinCAT ADS Log ToolWindow & Runtime Status Bar Widget -->
+        <toolWindow
+            id="TwinCAT ADS Log"
+            anchor="bottom"
+            icon="/icons/tc_ads_log.svg"
+            factoryClass="de.podolak.tools.twincat.st.ui.AdsLogToolWindowFactory"/>
+        <statusBarWidgetFactory
+            id="TwinCatRuntimeStatusWidget"
+            implementation="de.podolak.tools.twincat.st.ui.TcRuntimeStatusWidgetFactory"/>
+
+        <!-- WP-20: Safe Rename Refactoring & ST Identifier Validation -->
+        <lang.namesValidator
+            language="TwinCatST"
+            implementationClass="de.podolak.tools.twincat.st.refactor.StNamesValidator"/>
+        <renamePsiElementProcessor
+            implementation="de.podolak.tools.twincat.st.refactor.StRenamePsiElementProcessor"/>
+    </extensions>
+
+    <actions>
+        <action id="de.podolak.tools.twincat.st.actions.NewTcPouAction"
+                class="de.podolak.tools.twincat.st.actions.NewTcPouAction"
+                text="TwinCAT POU (.TcPOU)"
+                description="Create a new TwinCAT 3.1 Program Organization Unit (.TcPOU)">
+            <add-to-group group-id="NewGroup" anchor="first"/>
+        </action>
+        <action id="de.podolak.tools.twincat.st.actions.NewTcDutAction"
+                class="de.podolak.tools.twincat.st.actions.NewTcDutAction"
+                text="TwinCAT DUT (.TcDUT)"
+                description="Create a new TwinCAT 3.1 Data Unit Type (.TcDUT)">
+            <add-to-group group-id="NewGroup" anchor="after" relative-to-action="de.podolak.tools.twincat.st.actions.NewTcPouAction"/>
+        </action>
+        <action id="de.podolak.tools.twincat.st.actions.NewTcGvlAction"
+                class="de.podolak.tools.twincat.st.actions.NewTcGvlAction"
+                text="TwinCAT GVL (.TcGVL)"
+                description="Create a new TwinCAT 3.1 Global Variable List (.TcGVL)">
+            <add-to-group group-id="NewGroup" anchor="after" relative-to-action="de.podolak.tools.twincat.st.actions.NewTcDutAction"/>
+        </action>
+    </actions>
+</idea-plugin>

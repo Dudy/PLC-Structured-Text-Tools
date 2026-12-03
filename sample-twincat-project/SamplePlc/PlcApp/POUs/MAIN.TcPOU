@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.13">
+  <POU Name="MAIN" Id="{d4026001-0006-4026-8000-000000000006}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR
+    fbConveyorDrive : FB_ConveyorDrive;
+    stDriveStatus : ST_DriveStatus;
+    fScaledSpeed : LREAL;
+    nCycleCount : UDINT;
+    bStartupLogged : BOOL;
+    bFaultLogged : BOOL;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[nCycleCount := nCycleCount + 1;
+
+IF NOT bStartupLogged THEN
+    ADSLOGSTR(
+        msgCtrlMask := ADSLOG_MSGTYPE_HINT OR ADSLOG_MSGTYPE_LOG,
+        msgFmtStr := 'TwinCAT 4026 sample started on line: %s',
+        strArg := GVL_Plant.sLineName
+    );
+    bStartupLogged := TRUE;
+END_IF
+
+fScaledSpeed := FC_ScaleLinear(
+    fRawValue := INT_TO_LREAL(GVL_Plant.nRawSpeedSetpoint),
+    fInMin := 0.0,
+    fInMax := 32767.0,
+    fOutMin := 0.0,
+    fOutMax := GVL_Plant.fMaxConveyorSpeed
+);
+
+fbConveyorDrive.TargetSpeed := fScaledSpeed;
+fbConveyorDrive(
+    bEnable := GVL_Plant.bRemoteStartCmd AND GVL_Plant.bSafetyChainOk,
+    bSafetyOk := GVL_Plant.bSafetyChainOk,
+    bReset := FALSE
+);
+stDriveStatus := fbConveyorDrive.stStatus;
+
+IF stDriveStatus.eState = E_DriveState.Fault THEN
+    IF NOT bFaultLogged THEN
+        ADSLOGSTR(
+            msgCtrlMask := ADSLOG_MSGTYPE_WARN OR ADSLOG_MSGTYPE_LOG,
+            msgFmtStr := 'Drive entered fault state: %s',
+            strArg := stDriveStatus.sLastMessage
+        );
+        bFaultLogged := TRUE;
+    END_IF
+ELSE
+    bFaultLogged := FALSE;
+END_IF]]></ST>
+    </Implementation>
+    <LineIds Name="MAIN">
+      <LineId Id="10" Count="38" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

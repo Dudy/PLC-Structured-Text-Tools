@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.0">
+  <GVL Name="GVL_Plant" Id="{1a2b3c4d-7777-4aaa-8bbb-000000000007}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+VAR_GLOBAL
+    bEmergencyStopOk : BOOL := TRUE;
+    nActiveStation : UINT := 1;
+    fMaxLineSpeed : LREAL := 120.0;
+    sPlantName : STRING(40) := 'Line_A';
+END_VAR]]></Declaration>
+  </GVL>
+</TcPlcObject>

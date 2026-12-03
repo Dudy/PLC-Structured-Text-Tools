@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.0">
+  <POU Name="FB_Conveyor" Id="{1a2b3c4d-2222-4aaa-8bbb-000000000002}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'enable_dynamic_creation'}
+FUNCTION_BLOCK PUBLIC FB_Conveyor EXTENDS FB_BaseUnit IMPLEMENTS I_Conveyor
+VAR_INPUT
+    bEnable : BOOL;
+    bResetError : BOOL;
+END_VAR
+VAR_OUTPUT
+    DriveState : ST_DriveState;
+END_VAR
+VAR
+    _fTargetSpeed : LREAL;
+    _fActualSpeed : LREAL;
+    _bRunning : BOOL;
+    _bFault : BOOL;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF bResetError THEN
+    Reset();
+END_IF
+
+IF bEnable AND NOT _bFault THEN
+    _bRunning := TRUE;
+    _fActualSpeed := _fTargetSpeed;
+ELSE
+    _bRunning := FALSE;
+    _fActualSpeed := 0.0;
+END_IF
+
+DriveState.bEnabled := _bRunning;
+DriveState.bFault := _bFault;
+DriveState.fActualVelocity := _fActualSpeed;]]></ST>
+    </Implementation>
+    <Folder Name="Methods" Id="{1a2b3c4d-2222-4aaa-8bbb-0000000000f1}" />
+    <ObjectProperties>
+      <XmlArchive>
+        <Data>
+          <o xml:space="preserve" t="POUImageProperty">
+            <n n="ImageData" />
+          </o>
+        </Data>
+      </XmlArchive>
+    </ObjectProperties>
+    <Property Name="TargetSpeed" Id="{1a2b3c4d-2222-4aaa-8bbb-000000000021}">
+      <Declaration><![CDATA[PROPERTY PUBLIC TargetSpeed : LREAL]]></Declaration>
+      <Get Name="Get" Id="{1a2b3c4d-2222-4aaa-8bbb-000000000022}">
+        <Declaration><![CDATA[VAR
+END_VAR]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[TargetSpeed := _fTargetSpeed;]]></ST>
+        </Implementation>
+        <LineIds Name="FB_Conveyor.TargetSpeed.Get">
+          <LineId Id="2" Count="0" />
+        </LineIds>
+      </Get>
+      <Set Name="Set" Id="{1a2b3c4d-2222-4aaa-8bbb-000000000023}">
+        <Declaration><![CDATA[VAR
+    fClamped : LREAL;
+END_VAR]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[IF TargetSpeed < 0.0 THEN
+    fClamped := 0.0;
+ELSIF TargetSpeed > GVL_Plant.fMaxLineSpeed THEN
+    fClamped := GVL_Plant.fMaxLineSpeed;
+ELSE
+    fClamped := TargetSpeed;
+END_IF
+_fTargetSpeed := fClamped;]]></ST>
+        </Implementation>
+        <LineIds Name="FB_Conveyor.TargetSpeed.Set">
+          <LineId Id="3" Count="7" />
+        </LineIds>
+      </Set>
+    </Property>
+    <Method Name="Reset" Id="{1a2b3c4d-2222-4aaa-8bbb-000000000011}" FolderPath="Methods\">
+      <Declaration><![CDATA[METHOD PUBLIC Reset : BOOL
+VAR_INPUT
+    bClearSpeed : BOOL := TRUE;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_bFault := FALSE;
+IF bClearSpeed THEN
+    _fTargetSpeed := 0.0;
+END_IF
+Reset := TRUE;]]></ST>
+      </Implementation>
+      <LineIds Name="FB_Conveyor.Reset">
+        <LineId Id="5" Count="4" />
+      </LineIds>
+    </Method>
+    <Action Name="Act_EmergencyStop" Id="{1a2b3c4d-2222-4aaa-8bbb-000000000031}">
+      <Implementation>
+        <ST><![CDATA[_bRunning := FALSE;
+_bFault := TRUE;
+_fTargetSpeed := 0.0;
+_fActualSpeed := 0.0;]]></ST>
+      </Implementation>
+      <LineIds Name="FB_Conveyor.Act_EmergencyStop">
+        <LineId Id="1" Count="3" />
+      </LineIds>
+    </Action>
+    <Method Name="Start" Id="{1a2b3c4d-2222-4aaa-8bbb-000000000012}" FolderPath="Methods\">
+      <Declaration><![CDATA[METHOD PUBLIC Start : BOOL
+VAR_INPUT
+    fRequestedSpeed : LREAL;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[IF _bFault THEN
+    Start := FALSE;
+    RETURN;
+END_IF
+
+TargetSpeed := fRequestedSpeed;
+_bRunning := TRUE;
+Start := TRUE;]]></ST>
+      </Implementation>
+      <LineIds Name="FB_Conveyor.Start">
+        <LineId Id="7" Count="7" />
+      </LineIds>
+    </Method>
+    <Property Name="IsRunning" Id="{1a2b3c4d-2222-4aaa-8bbb-000000000024}">
+      <Declaration><![CDATA[PROPERTY PUBLIC IsRunning : BOOL]]></Declaration>
+      <Get Name="Get" Id="{1a2b3c4d-2222-4aaa-8bbb-000000000025}">
+        <Declaration><![CDATA[VAR
+END_VAR]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[IsRunning := _bRunning;]]></ST>
+        </Implementation>
+        <LineIds Name="FB_Conveyor.IsRunning.Get">
+          <LineId Id="2" Count="0" />
+        </LineIds>
+      </Get>
+    </Property>
+    <LineIds Name="FB_Conveyor">
+      <LineId Id="15" Count="14" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

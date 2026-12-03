@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Edit, navigate, and build TwinCAT 3.1 Structured Text projects in IntelliJ IDEA with PLC Structured Text Tools.">
+  <title>PLC Structured Text Tools</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #10191e;
+      --surface: #17252d;
+      --border: #34474e;
+      --text: #eef6f5;
+      --muted: #b4c6ca;
+      --accent: #88efce;
+      font: 100%/1.6 system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--background); color: var(--text); }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
+    .wrap { width: min(69rem, calc(100% - 3rem)); margin-inline: auto; }
+    .topbar, footer { border-block: 1px solid var(--border); }
+    .topbar .wrap, footer .wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem 1.5rem;
+      padding-block: 1rem;
+    }
+    .brand { display: inline-flex; gap: .7rem; align-items: center; font-weight: 720; }
+    nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+    nav a { color: var(--text); }
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: clamp(2rem, 6vw, 5rem);
+      align-items: center;
+      padding-block: clamp(3rem, 10vw, 7rem);
+    }
+    h1, h2, h3 { margin: 0; line-height: 1.12; }
+    h1 { font-size: clamp(2.6rem, 6vw, 5.2rem); letter-spacing: -.055em; }
+    h2 { font-size: clamp(1.8rem, 4vw, 2.8rem); letter-spacing: -.035em; }
+    h3 { font-size: 1.25rem; }
+    p { margin: .85rem 0 0; color: var(--muted); }
+    .intro { font-size: 1.17rem; max-width: 39ch; }
+    .button {
+      display: inline-block;
+      margin-top: 1.6rem;
+      padding: .6rem 1rem;
+      border-radius: .35rem;
+      background: var(--accent);
+      color: #10231e;
+      font-weight: 720;
+      text-decoration: none;
+    }
+    .button:hover { background: #b5f9e3; }
+    figure {
+      margin: 0;
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: .7rem;
+      background: var(--surface);
+    }
+    figcaption { padding: .8rem 1.15rem; border-bottom: 1px solid var(--border); color: var(--muted); }
+    pre { margin: 0; padding: 1.2rem; overflow-x: auto; }
+    code { font: .9rem/1.8 ui-monospace, Consolas, monospace; }
+    .keyword { color: var(--accent); }
+    .literal { color: #ffd299; }
+    section { scroll-margin-block: 1rem; }
+    .features, .setup { border-top: 1px solid var(--border); padding-block: clamp(2rem, 6vw, 4rem); }
+    .features ul {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
+      padding: 0;
+      margin: 1.6rem 0 0;
+      list-style: none;
+    }
+    .features li { border-top: 2px solid var(--accent); padding-top: 1rem; }
+    .setup ol { padding-left: 1.5rem; }
+    .setup li + li { margin-top: .5rem; }
+    footer { color: var(--muted); }
+
+    @media (max-width: 52rem) {
+      .hero { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 42rem) {
+      .features ul { grid-template-columns: 1fr; }
+      .wrap { width: calc(100% - 2rem); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <span class="brand"><img src="logo.svg" width="38" height="38" alt=""> PLC Structured Text Tools</span>
+      <nav aria-label="Page sections">
+        <a href="#features">Features</a>
+        <a href="#setup">Setup</a>
+        <a href="https://github.com/Dudy/PLC-Structured-Text-Tools">Source code</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="main-title">
+      <div>
+        <h1 id="main-title">Structured Text in IntelliJ IDEA</h1>
+        <p class="intro">Open TwinCAT 3.1 PLC objects as plain Structured Text. Navigate symbols, build with TwinCAT XAE, and read live ADS logs from the IDE.</p>
+        <a class="button" href="#setup">Install from disk</a>
+      </div>
+      <figure>
+        <figcaption>Example Structured Text from a <code>.TcPOU</code> file</figcaption>
+        <pre><code><span class="keyword">PROGRAM</span> MAIN
+<span class="keyword">VAR</span>
+    delay : TON;
+    start : BOOL;
+    ready : BOOL;
+<span class="keyword">END_VAR</span>
+
+delay(IN := start, PT := <span class="literal">T#500ms</span>);
+ready := delay.Q;
+<span class="keyword">END_PROGRAM</span></code></pre>
+      </figure>
+    </section>
+
+    <section id="features" class="features">
+      <h2>Work with your TwinCAT project</h2>
+      <ul>
+        <li>
+          <h3>Edit PLC objects</h3>
+          <p>Open <code>.TcPOU</code>, <code>.TcDUT</code>, and <code>.TcGVL</code> as Structured Text. Edits are saved to the original XML format with object IDs and metadata preserved. A read-only Raw XML tab is available for inspection.</p>
+        </li>
+        <li>
+          <h3>Navigate and refactor</h3>
+          <p>Use highlighting, completion, inspections, Go to Definition, Find Usages, and cross-file rename across Structured Text and TwinCAT files.</p>
+        </li>
+        <li>
+          <h3>Build and inspect logs</h3>
+          <p>Run a TwinCAT XAE build on Windows and jump from compiler diagnostics to the relevant Structured Text line. Use the ADS Log tool window to monitor a configured TwinCAT runtime.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section id="setup" class="setup">
+      <h2>Get started</h2>
+      <p>Requires IntelliJ IDEA 2026.3 or later. TwinCAT 3.1 Build 4026 on Windows is needed for XAE builds. Editing and offline diagnostics can run without TwinCAT installed.</p>
+      <ol>
+        <li>From a source checkout with JDK 25, run <code>./gradlew.bat buildPlugin</code> on Windows or <code>./gradlew buildPlugin</code> on macOS and Linux.</li>
+        <li>In IntelliJ IDEA, open <strong>Settings → Plugins</strong>, choose <strong>Install Plugin from Disk</strong> in the gear menu, and select the ZIP in <code>build/distributions/</code>.</li>
+        <li>Open an existing TwinCAT solution or the bundled <code>sample-twincat-project</code> from the source checkout. Configure build and ADS settings under <strong>Settings → Tools → TwinCAT 3.1 ST</strong>.</li>
+      </ol>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Independent project maintained by Dudy</span>
+      <a href="mailto:PLC-Structured-Text-Tools@proton.me">Email support</a>
+      <a href="https://opensource.org/license/mit">MIT License</a>
+    </div>
+  </footer>
+</body>
+</html>

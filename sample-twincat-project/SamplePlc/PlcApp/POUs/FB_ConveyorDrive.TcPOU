@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.13">
+  <POU Name="FB_ConveyorDrive" Id="{d4026001-0005-4026-8000-000000000005}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION_BLOCK PUBLIC FB_ConveyorDrive
+VAR_INPUT
+    bEnable : BOOL;
+    bSafetyOk : BOOL := TRUE;
+    bReset : BOOL;
+    tStartupDelay : TIME := T#500MS;
+END_VAR
+VAR_OUTPUT
+    stStatus : ST_DriveStatus;
+END_VAR
+VAR
+    _eState : E_DriveState := E_DriveState.Idle;
+    _fTargetSpeed : LREAL := 0.0;
+    _fActualSpeed : LREAL := 0.0;
+    _bFault : BOOL := FALSE;
+    _nFaultCode : UDINT := 0;
+    _sLastMessage : STRING(80) := 'Drive initialized';
+    _tonStartup : TON;
+    _rTrigFault : R_TRIG;
+    _rTrigReset : R_TRIG;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[_rTrigReset(CLK := bReset);
+IF _rTrigReset.Q THEN
+    Reset(bClearTargetSpeed := FALSE);
+END_IF
+
+IF NOT bSafetyOk THEN
+    SetEmergencyStop(sReason := 'Safety chain interrupted');
+END_IF
+
+CASE _eState OF
+    E_DriveState.Idle:
+        _fActualSpeed := 0.0;
+        _tonStartup(IN := FALSE, PT := tStartupDelay);
+        IF bEnable AND bSafetyOk AND NOT _bFault THEN
+            _eState := E_DriveState.Starting;
+            _sLastMessage := 'Drive starting';
+        END_IF
+
+    E_DriveState.Starting:
+        _tonStartup(IN := bEnable AND bSafetyOk AND NOT _bFault, PT := tStartupDelay);
+        IF NOT bEnable THEN
+            _eState := E_DriveState.Idle;
+            _sLastMessage := 'Start aborted';
+        ELSIF _tonStartup.Q THEN
+            _eState := E_DriveState.Running;
+            _sLastMessage := 'Drive running';
+        END_IF
+
+    E_DriveState.Running:
+        IF NOT bEnable THEN
+            _eState := E_DriveState.Stopping;
+            _sLastMessage := 'Drive stopping';
+        ELSE
+            _fActualSpeed := _fTargetSpeed;
+        END_IF
+
+    E_DriveState.Stopping:
+        _fActualSpeed := 0.0;
+        _tonStartup(IN := FALSE, PT := tStartupDelay);
+        _eState := E_DriveState.Idle;
+        _sLastMessage := 'Drive stopped';
+
+    E_DriveState.Fault:
+        _fActualSpeed := 0.0;
+        _tonStartup(IN := FALSE, PT := tStartupDelay);
+END_CASE
+
+_rTrigFault(CLK := _bFault);
+IF _rTrigFault.Q THEN
+    ADSLOGSTR(
+        msgCtrlMask := ADSLOG_MSGTYPE_ERROR OR ADSLOG_MSGTYPE_LOG,
+        msgFmtStr := 'FB_ConveyorDrive fault: %s',
+        strArg := _sLastMessage
+    );
+END_IF
+
+Act_UpdateDiagnostics();]]></ST>
+    </Implementation>
+    <Folder Name="Methods" Id="{d4026001-0005-4026-8000-0000000000f1}" />
+    <Folder Name="Properties" Id="{d4026001-0005-4026-8000-0000000000f2}" />
+    <Folder Name="Actions" Id="{d4026001-0005-4026-8000-0000000000f3}" />
+    <Method Name="Reset" Id="{d4026001-0005-4026-8000-000000000011}" FolderPath="Methods\">
+      <Declaration><![CDATA[METHOD PUBLIC Reset : BOOL
+VAR_INPUT
+    bClearTargetSpeed : BOOL := TRUE;
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_bFault := FALSE;
+_nFaultCode := 0;
+_eState := E_DriveState.Idle;
+_sLastMessage := 'Fault reset';
+IF bClearTargetSpeed THEN
+    _fTargetSpeed := 0.0;
+END_IF
+Reset := TRUE;]]></ST>
+      </Implementation>
+      <LineIds Name="FB_ConveyorDrive.Reset">
+        <LineId Id="5" Count="7" />
+      </LineIds>
+    </Method>
+    <Method Name="SetEmergencyStop" Id="{d4026001-0005-4026-8000-000000000012}" FolderPath="Methods\">
+      <Declaration><![CDATA[METHOD PUBLIC SetEmergencyStop : BOOL
+VAR_INPUT
+    sReason : STRING(80);
+END_VAR]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[_bFault := TRUE;
+_nFaultCode := 16#8001;
+_eState := E_DriveState.Fault;
+_fActualSpeed := 0.0;
+_sLastMessage := sReason;
+SetEmergencyStop := TRUE;]]></ST>
+      </Implementation>
+      <LineIds Name="FB_ConveyorDrive.SetEmergencyStop">
+        <LineId Id="5" Count="5" />
+      </LineIds>
+    </Method>
+    <Property Name="TargetSpeed" Id="{d4026001-0005-4026-8000-000000000021}" FolderPath="Properties\">
+      <Declaration><![CDATA[PROPERTY PUBLIC TargetSpeed : LREAL]]></Declaration>
+      <Get Name="Get" Id="{d4026001-0005-4026-8000-000000000022}">
+        <Declaration><![CDATA[VAR
+END_VAR]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[TargetSpeed := _fTargetSpeed;]]></ST>
+        </Implementation>
+        <LineIds Name="FB_ConveyorDrive.TargetSpeed.Get">
+          <LineId Id="2" Count="0" />
+        </LineIds>
+      </Get>
+      <Set Name="Set" Id="{d4026001-0005-4026-8000-000000000023}">
+        <Declaration><![CDATA[VAR
+    fClamped : LREAL;
+END_VAR]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[IF TargetSpeed < 0.0 THEN
+    fClamped := 0.0;
+ELSIF TargetSpeed > GVL_Plant.fMaxConveyorSpeed THEN
+    fClamped := GVL_Plant.fMaxConveyorSpeed;
+ELSE
+    fClamped := TargetSpeed;
+END_IF
+_fTargetSpeed := fClamped;]]></ST>
+        </Implementation>
+        <LineIds Name="FB_ConveyorDrive.TargetSpeed.Set">
+          <LineId Id="3" Count="7" />
+        </LineIds>
+      </Set>
+    </Property>
+    <Action Name="Act_UpdateDiagnostics" Id="{d4026001-0005-4026-8000-000000000031}" FolderPath="Actions\">
+      <Implementation>
+        <ST><![CDATA[stStatus.eState := _eState;
+stStatus.bEnabled := (_eState = E_DriveState.Running);
+stStatus.bFault := _bFault;
+stStatus.fTargetSpeed := _fTargetSpeed;
+stStatus.fActualSpeed := _fActualSpeed;
+stStatus.nFaultCode := _nFaultCode;
+stStatus.sLastMessage := _sLastMessage;]]></ST>
+      </Implementation>
+      <LineIds Name="FB_ConveyorDrive.Act_UpdateDiagnostics">
+        <LineId Id="1" Count="6" />
+      </LineIds>
+    </Action>
+    <LineIds Name="FB_ConveyorDrive">
+      <LineId Id="15" Count="56" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.0">
+  <POU Name="FC_ScaleValue" Id="{1a2b3c4d-3333-4aaa-8bbb-000000000003}" SpecialFunc="None">
+    <Declaration><![CDATA[FUNCTION FC_ScaleValue : LREAL
+VAR_INPUT
+    fRawValue : LREAL;
+    fInMin : LREAL;
+    fInMax : LREAL;
+    fOutMin : LREAL;
+    fOutMax : LREAL;
+END_VAR
+VAR
+    fSpan : LREAL;
+    fRatio : LREAL;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[fSpan := fInMax - fInMin;
+IF ABS(fSpan) < 1.0E-9 THEN
+    FC_ScaleValue := fOutMin;
+    RETURN;
+END_IF
+
+fRatio := (fRawValue - fInMin) / fSpan;
+IF fRatio < 0.0 THEN
+    fRatio := 0.0;
+ELSIF fRatio > 1.0 THEN
+    fRatio := 1.0;
+END_IF
+
+FC_ScaleValue := fOutMin + fRatio * (fOutMax - fOutMin);]]></ST>
+    </Implementation>
+    <LineIds Name="FC_ScaleValue">
+      <LineId Id="7" Count="13" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

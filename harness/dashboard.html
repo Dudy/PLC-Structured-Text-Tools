@@ -1,0 +1,2190 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PLC Structured Text Tools • Live-Spectator-Harness</title>
+  <style>
+    :root {
+      --bg-base: #090d12;
+      --bg-surface: #0f151e;
+      --bg-elevated: #141c28;
+      --bg-hover: #1b2535;
+      --border-subtle: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.24);
+      --border-signal: rgba(225, 29, 72, 0.42);
+      --border-cyan: rgba(56, 189, 248, 0.34);
+      --border-emerald: rgba(16, 185, 129, 0.34);
+
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      /* Beckhoff Industrial + JetBrains Semantic Palette */
+      --signal: #e11d48;
+      --signal-bright: #fb7185;
+      --signal-soft: rgba(225, 29, 72, 0.15);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.15);
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.15);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.15);
+      --slate: #94a3b8;
+
+      --model-neon: #38bdf8;
+      --model-argon: #a78bfa;
+      --model-carbon: #10b981;
+      --model-hydrogen: #94a3b8;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.42);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 10% -8%, rgba(225, 29, 72, 0.20), transparent 38%),
+        radial-gradient(circle at 86% -4%, rgba(56, 189, 248, 0.14), transparent 36%),
+        radial-gradient(circle at 50% 105%, rgba(167, 139, 250, 0.08), transparent 42%),
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+      background-attachment: fixed;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+      font-family: var(--font-mono);
+    }
+
+    .app-shell {
+      max-width: 1680px;
+      margin: 0 auto;
+      padding: 20px 24px 52px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Cards & Section Headers */
+    .card {
+      background: linear-gradient(180deg, rgba(20, 28, 40, 0.94), rgba(15, 21, 30, 0.97));
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(9, 13, 18, 0.52);
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+
+    .section-title .accent-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--signal);
+      box-shadow: 0 0 10px var(--signal);
+      flex-shrink: 0;
+    }
+
+    .section-subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* a) Live Header */
+    .live-header {
+      padding: 20px 22px 18px;
+      border: 1px solid var(--border-signal);
+      background:
+        linear-gradient(135deg, rgba(225, 29, 72, 0.16) 0%, rgba(15, 21, 30, 0.96) 44%, rgba(20, 28, 40, 0.96) 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: relative;
+    }
+
+    .live-header::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--signal) 0%, #f43f5e 34%, var(--cyan) 72%, var(--violet) 100%);
+    }
+
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-emblem {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: linear-gradient(145deg, #270b15, #141c28);
+      border: 1px solid rgba(225, 29, 72, 0.55);
+      display: grid;
+      place-items: center;
+      color: var(--signal-bright);
+      flex-shrink: 0;
+      box-shadow: 0 4px 20px rgba(225, 29, 72, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .brand-title {
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-build-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--signal-soft);
+      border: 1px solid rgba(225, 29, 72, 0.42);
+      color: #fda4af;
+      letter-spacing: 0.03em;
+    }
+
+    .brand-sub {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 3px;
+    }
+
+    .brand-sub-accent {
+      color: #fda4af;
+      font-weight: 600;
+    }
+
+    .brand-sub-ide {
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+
+    .header-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.42);
+      color: #6ee7b7;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .live-badge.stale {
+      background: var(--amber-soft);
+      border-color: rgba(245, 158, 11, 0.48);
+      color: #fcd34d;
+    }
+
+    .live-badge.waiting {
+      background: rgba(100, 116, 139, 0.18);
+      border-color: rgba(148, 163, 184, 0.3);
+      color: var(--text-secondary);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--emerald);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .pulse-dot::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 999px;
+      border: 2px solid var(--emerald);
+      animation: pulseRing 1.8s cubic-bezier(0.2, 0.8, 0.4, 1) infinite;
+    }
+
+    .live-badge.stale .pulse-dot,
+    .live-badge.stale .pulse-dot::after {
+      background: var(--amber);
+      border-color: var(--amber);
+    }
+
+    .live-badge.waiting .pulse-dot,
+    .live-badge.waiting .pulse-dot::after {
+      background: var(--slate);
+      border-color: var(--slate);
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.7); opacity: 0.9; }
+      100% { transform: scale(2.0); opacity: 0; }
+    }
+
+    .meta-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(9, 13, 18, 0.72);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .meta-chip strong {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    .header-progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .progress-stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    .progress-counts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .progress-main-label {
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .mini-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .mini-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .segmented-bar {
+      height: 11px;
+      border-radius: 999px;
+      background: rgba(9, 13, 18, 0.88);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .seg {
+      height: 100%;
+      transition: width 0.45s ease;
+    }
+    .seg-done { background: linear-gradient(90deg, #059669, #10b981); }
+    .seg-verifying { background: linear-gradient(90deg, #d97706, #f59e0b); }
+    .seg-in_progress { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .seg-blocked { background: linear-gradient(90deg, #be123c, #e11d48); }
+
+    /* b) KPI Telemetry Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 1320px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 680px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .kpi-card {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 102px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .kpi-foot {
+      font-size: 11px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .dual-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      width: fit-content;
+      white-space: nowrap;
+    }
+
+    .status-badge.compact {
+      padding: 3px 8px;
+      font-size: 11px;
+    }
+
+    .badge-pass, .badge-done {
+      background: var(--emerald-soft);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.38);
+    }
+    .badge-fail, .badge-blocked {
+      background: var(--signal-soft);
+      color: #fda4af;
+      border: 1px solid rgba(225, 29, 72, 0.48);
+    }
+    .badge-unknown, .badge-pending {
+      background: rgba(100, 116, 139, 0.16);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .badge-in_progress {
+      background: var(--cyan-soft);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.44);
+    }
+    .badge-verifying {
+      background: var(--amber-soft);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.48);
+    }
+    .badge-violet {
+      background: var(--violet-soft);
+      color: #ddd6fe;
+      border: 1px solid rgba(167, 139, 250, 0.42);
+    }
+
+    .model-bar-track {
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      background: rgba(9, 13, 18, 0.85);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .model-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 10px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .model-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* c) Active Subagents Spotlight */
+    .spotlight-grid {
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 14px;
+    }
+
+    .agent-card {
+      background: linear-gradient(180deg, rgba(27, 37, 53, 0.78), rgba(15, 21, 30, 0.94));
+      border: 1px solid var(--border-cyan);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .agent-card.is-verifying {
+      border-color: rgba(245, 158, 11, 0.46);
+    }
+
+    .agent-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--violet), transparent);
+    }
+
+    .agent-card.is-verifying::before {
+      background: linear-gradient(90deg, transparent, var(--amber), var(--signal), transparent);
+    }
+
+    .agent-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .wp-id-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(9, 13, 18, 0.85);
+      border: 1px solid var(--border-strong);
+      color: #ffffff;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    .model-Neon { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.34); }
+    .model-Argon { background: rgba(167, 139, 250, 0.14); color: #c4b5fd; border-color: rgba(167, 139, 250, 0.34); }
+    .model-Carbon { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.34); }
+    .model-Hydrogen { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.32); }
+
+    .effort-pill {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      border-color: var(--border-subtle);
+    }
+
+    .wave-pill {
+      background: var(--signal-soft);
+      color: #fda4af;
+      border-color: rgba(225, 29, 72, 0.3);
+      font-family: var(--font-mono);
+    }
+
+    .agent-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .agent-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .agent-note {
+      font-size: 12px;
+      color: #cbd5e1;
+      background: rgba(9, 13, 18, 0.62);
+      border-left: 2px solid var(--cyan);
+      padding: 7px 10px;
+      border-radius: 0 6px 6px 0;
+      word-break: break-word;
+    }
+
+    .agent-card.is-verifying .agent-note {
+      border-left-color: var(--amber);
+    }
+
+    .empty-state {
+      padding: 26px 18px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* d) Interactive SVG Dependency Graph (DAG • Waves 0–9) */
+    .dag-wrapper {
+      position: relative;
+      padding: 14px 16px 18px;
+      overflow-x: auto;
+      background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.04), transparent 70%);
+    }
+
+    .dag-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .dag-svg {
+      display: block;
+      width: 100%;
+      min-width: 1420px;
+      height: auto;
+      user-select: none;
+    }
+
+    .dag-edge {
+      fill: none;
+      stroke: rgba(148, 163, 184, 0.22);
+      stroke-width: 1.6;
+      transition: stroke 0.16s ease, stroke-opacity 0.16s ease, stroke-width 0.16s ease;
+    }
+
+    .dag-edge.edge-done {
+      stroke: rgba(16, 185, 129, 0.44);
+    }
+
+    .dag-edge.edge-active {
+      stroke: rgba(56, 189, 248, 0.42);
+      stroke-dasharray: 5 3;
+    }
+
+    .dag-edge.edge-dimmed {
+      stroke-opacity: 0.1;
+    }
+
+    .dag-edge.edge-highlight-in {
+      stroke: var(--amber);
+      stroke-width: 2.5;
+      stroke-opacity: 1;
+      stroke-dasharray: none;
+    }
+
+    .dag-edge.edge-highlight-out {
+      stroke: var(--cyan);
+      stroke-width: 2.5;
+      stroke-opacity: 1;
+      stroke-dasharray: none;
+    }
+
+    .dag-node {
+      cursor: pointer;
+      transition: opacity 0.16s ease;
+    }
+
+    .dag-node.node-dimmed {
+      opacity: 0.24;
+    }
+
+    .dag-node-rect {
+      transition: stroke 0.16s ease, stroke-width 0.16s ease, filter 0.16s ease;
+    }
+
+    .dag-node:hover .dag-node-rect {
+      stroke-width: 2.3;
+    }
+
+    .dag-node.status-in_progress .dag-node-rect {
+      animation: nodeGlowCyan 2s ease-in-out infinite;
+    }
+
+    .dag-node.status-verifying .dag-node-rect {
+      animation: nodeGlowAmber 2.2s ease-in-out infinite;
+    }
+
+    @keyframes nodeGlowCyan {
+      0%, 100% { filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.45)); }
+      50% { filter: drop-shadow(0 0 11px rgba(56, 189, 248, 0.85)); }
+    }
+
+    @keyframes nodeGlowAmber {
+      0%, 100% { filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.4)); }
+      50% { filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.78)); }
+    }
+
+    .dag-tooltip {
+      position: fixed;
+      z-index: 120;
+      pointer-events: none;
+      width: 370px;
+      max-width: calc(100vw - 24px);
+      background: rgba(9, 13, 18, 0.97);
+      border: 1px solid var(--border-signal);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.72);
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12px;
+      backdrop-filter: blur(10px);
+    }
+
+    .dag-tooltip.visible {
+      display: flex;
+    }
+
+    .tt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tt-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: #ffffff;
+    }
+
+    .tt-row {
+      color: var(--text-secondary);
+      line-height: 1.42;
+      word-break: break-word;
+    }
+
+    .tt-row strong {
+      color: var(--text-primary);
+    }
+
+    .tt-files {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #93c5fd;
+    }
+
+    /* e) Work Packages Board */
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-btn {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: rgba(9, 13, 18, 0.72);
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-btn:hover {
+      border-color: rgba(225, 29, 72, 0.45);
+      color: var(--text-primary);
+    }
+
+    .filter-btn.active {
+      background: var(--signal-soft);
+      border-color: var(--signal);
+      color: #fda4af;
+    }
+
+    .waves-board {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .wave-group {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: rgba(9, 13, 18, 0.5);
+      overflow: hidden;
+    }
+
+    .wave-group-header {
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(20, 28, 40, 0.68);
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .wave-badge-label {
+      color: #fda4af;
+      font-family: var(--font-mono);
+      margin-right: 6px;
+    }
+
+    .wp-cards-grid {
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 10px;
+    }
+
+    .wp-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .wp-card.status-in_progress { border-color: rgba(56, 189, 248, 0.48); }
+    .wp-card.status-verifying { border-color: rgba(245, 158, 11, 0.48); }
+    .wp-card.status-done { border-color: rgba(16, 185, 129, 0.34); }
+    .wp-card.status-blocked { border-color: rgba(225, 29, 72, 0.55); }
+
+    .wp-card.flash-focus {
+      box-shadow: 0 0 0 2px var(--signal), 0 0 20px rgba(225, 29, 72, 0.35);
+    }
+
+    .wp-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .wp-card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .wp-card-aspect {
+      font-size: 11px;
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+
+    .wp-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: auto;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.14);
+    }
+
+    .wp-note {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      background: rgba(9, 13, 18, 0.65);
+      border-left: 2px solid var(--violet);
+      padding: 5px 8px;
+      border-radius: 0 6px 6px 0;
+      word-break: break-word;
+    }
+
+    /* f) Two-Column Bottom Section */
+    .bottom-two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 980px) {
+      .bottom-two-col { grid-template-columns: 1fr; }
+    }
+
+    .feed-scroll {
+      max-height: 360px;
+      overflow-y: auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .commit-item {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(9, 13, 18, 0.62);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+    }
+
+    .hash-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--signal-soft);
+      color: #fda4af;
+      border: 1px solid rgba(225, 29, 72, 0.34);
+    }
+
+    .commit-subject {
+      color: var(--text-primary);
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .commit-date {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .log-item {
+      display: grid;
+      grid-template-columns: auto auto 1fr;
+      align-items: baseline;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(9, 13, 18, 0.62);
+      border-left: 3px solid var(--text-muted);
+      font-size: 12px;
+    }
+
+    .log-item.level-info { border-left-color: var(--cyan); }
+    .log-item.level-success { border-left-color: var(--emerald); }
+    .log-item.level-warn { border-left-color: var(--amber); }
+    .log-item.level-error { border-left-color: var(--signal); }
+
+    .log-time {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .log-source {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .log-msg {
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    /* g) Preview & Verification Panel */
+    .preview-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .sandbox-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 15px;
+      border-radius: 10px;
+      background: rgba(9, 13, 18, 0.72);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .sandbox-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .sandbox-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sandbox-desc {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .sandbox-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .screenshots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 14px;
+    }
+
+    .shot-card {
+      background: rgba(9, 13, 18, 0.75);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .shot-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--cyan);
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.16);
+    }
+
+    .shot-card img {
+      display: block;
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      background: #06090d;
+    }
+
+    .shot-caption {
+      padding: 8px 10px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(5, 8, 12, 0.90);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      backdrop-filter: blur(6px);
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox-inner {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      max-width: 94vw;
+      max-height: 92vh;
+    }
+
+    .lightbox img {
+      max-width: 92vw;
+      max-height: 82vh;
+      border-radius: 12px;
+      border: 1px solid var(--border-signal);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+      background: #06090d;
+    }
+
+    .lightbox-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      width: 100%;
+      max-width: 92vw;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .lightbox-close {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: rgba(20, 28, 40, 0.9);
+      color: var(--text-primary);
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .lightbox-close:hover {
+      border-color: var(--signal);
+      color: #fda4af;
+    }
+
+    /* Scrollbar styling */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: rgba(9, 13, 18, 0.7); }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.42); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- a) Live Header -->
+    <header class="card live-header" id="live-header">
+      <div class="header-top">
+        <div class="brand-block">
+          <div class="brand-emblem" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="3" fill="currentColor" fill-opacity="0.12" />
+              <path d="M7 9l-2 3 2 3" />
+              <path d="M17 9l2 3-2 3" />
+              <path d="M13.2 8.5l-2.4 7" stroke="#38bdf8" />
+              <circle cx="6.5" cy="6.8" r="0.9" fill="#10b981" stroke="none" />
+              <circle cx="9.2" cy="6.8" r="0.9" fill="#f59e0b" stroke="none" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">
+              <span id="header-project-title">PLC Structured Text Tools</span>
+              <span class="brand-build-chip">IEC 61131-3 • ST</span>
+            </h1>
+            <div class="brand-sub">
+              <span class="brand-sub-accent">TwinCAT 3.1.4026</span>
+              <span>•</span>
+              <span class="brand-sub-ide">IntelliJ 2026.3</span>
+              <span>•</span>
+              <span>Zero-Server Spectator</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-meta">
+          <div class="live-badge waiting" id="live-badge">
+            <span class="pulse-dot"></span>
+            <span id="live-badge-text">Initialisiere…</span>
+          </div>
+          <div class="meta-chip">
+            <span>Aktive Wave:</span>
+            <strong class="tabular" id="header-active-wave">–</strong>
+          </div>
+          <div class="meta-chip">
+            <span>Laufzeit:</span>
+            <strong class="tabular" id="header-elapsed">00:00:00</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-progress-wrap">
+        <div class="progress-stats-row">
+          <div class="progress-counts">
+            <span class="progress-main-label tabular" id="progress-label">0 / 30 Pakete (0%)</span>
+            <span class="mini-stat"><span class="mini-dot" style="background: var(--emerald)"></span>Fertig: <strong class="tabular" id="cnt-done">0</strong></span>
+            <span class="mini-stat"><span class="mini-dot" style="background: var(--amber)"></span>Verifikation: <strong class="tabular" id="cnt-verifying">0</strong></span>
+            <span class="mini-stat"><span class="mini-dot" style="background: var(--cyan)"></span>In Arbeit: <strong class="tabular" id="cnt-inprogress">0</strong></span>
+            <span class="mini-stat"><span class="mini-dot" style="background: var(--signal)"></span>Blockiert: <strong class="tabular" id="cnt-blocked">0</strong></span>
+            <span class="mini-stat"><span class="mini-dot" style="background: #475569"></span>Offen: <strong class="tabular" id="cnt-pending">30</strong></span>
+          </div>
+          <div class="section-subtitle tabular" id="header-updated-at">Stand: –</div>
+        </div>
+        <div class="segmented-bar" id="overall-progress-bar">
+          <div class="seg seg-done" id="seg-done" style="width: 0%"></div>
+          <div class="seg seg-verifying" id="seg-verifying" style="width: 0%"></div>
+          <div class="seg seg-in_progress" id="seg-in_progress" style="width: 0%"></div>
+          <div class="seg seg-blocked" id="seg-blocked" style="width: 0%"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- b) KPI Telemetry Row (6 Cards) -->
+    <section class="kpi-grid" aria-label="Qualitäts- und Code-Telemetrie">
+      <div class="card kpi-card">
+        <div class="kpi-label">Kotlin / Gradle Compile</div>
+        <div id="kpi-compile"><span class="status-badge badge-unknown">Ausstehend</span></div>
+        <div class="kpi-foot tabular">./gradlew compileKotlin</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Plugin Build &amp; Verify</div>
+        <div class="dual-badges" id="kpi-build-verify">
+          <span class="status-badge compact badge-unknown">Build: Ausstehend</span>
+          <span class="status-badge compact badge-unknown">Verify: Ausstehend</span>
+        </div>
+        <div class="kpi-foot tabular">buildPlugin • verifyPlugin (263)</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">JUnit 5 Test Suite</div>
+        <div class="kpi-value tabular" id="kpi-tests">0 / 0</div>
+        <div class="kpi-foot" id="kpi-tests-rate">Noch keine Testläufe</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Quellcode (src/)</div>
+        <div class="kpi-value tabular" id="kpi-loc">0 LOC</div>
+        <div class="kpi-foot tabular" id="kpi-files">0 Dateien</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Git Commits</div>
+        <div class="kpi-value tabular" id="kpi-commits">0</div>
+        <div class="kpi-foot" id="kpi-last-commit">Noch kein Commit</div>
+      </div>
+      <div class="card kpi-card">
+        <div class="kpi-label">Modell-Verteilung</div>
+        <div class="model-bar-track" id="kpi-model-bar"></div>
+        <div class="model-legend" id="kpi-model-legend"></div>
+      </div>
+    </section>
+
+    <!-- c) Active Subagents Spotlight -->
+    <section class="card" aria-label="Aktive Subagents">
+      <div class="section-header">
+        <div class="section-title">
+          <span class="accent-dot" style="background: var(--cyan); box-shadow: 0 0 10px var(--cyan);"></span>
+          <span>Aktive Subagents Spotlight</span>
+        </div>
+        <div class="section-subtitle tabular" id="spotlight-count">0 aktiv</div>
+      </div>
+      <div id="spotlight-body"></div>
+    </section>
+
+    <!-- d) Interactive SVG Dependency Graph (DAG • Waves 0–9) -->
+    <section class="card" aria-label="Abhängigkeitsgraph">
+      <div class="section-header">
+        <div class="section-title">
+          <span class="accent-dot"></span>
+          <span id="dag-section-title">Wave-Abhängigkeitsgraph (DAG • Waves 0–9)</span>
+        </div>
+        <div class="dag-legend">
+          <span class="mini-stat"><span class="mini-dot" style="background: var(--emerald)"></span>Fertig</span>
+          <span class="mini-stat"><span class="mini-dot" style="background: var(--cyan)"></span>In Arbeit</span>
+          <span class="mini-stat"><span class="mini-dot" style="background: var(--amber)"></span>Verifikation</span>
+          <span class="mini-stat"><span class="mini-dot" style="background: var(--signal)"></span>Blockiert</span>
+          <span class="mini-stat"><span class="mini-dot" style="background: #475569"></span>Offen</span>
+          <span style="color: var(--text-muted)">• Hover: Vorgänger (Amber) / Nachfolger (Cyan)</span>
+        </div>
+      </div>
+      <div class="dag-wrapper" id="dag-wrapper"></div>
+    </section>
+
+    <!-- e) Filterable Work Packages Board -->
+    <section class="card" aria-label="Work Packages Board">
+      <div class="section-header">
+        <div class="section-title">
+          <span class="accent-dot" style="background: var(--emerald); box-shadow: 0 0 10px var(--emerald);"></span>
+          <span>Work Packages Board</span>
+        </div>
+        <div class="filter-pills" id="wp-filters">
+          <button type="button" class="filter-btn active" data-filter="all">Alle (<span id="f-cnt-all">30</span>)</button>
+          <button type="button" class="filter-btn" data-filter="active">Aktiv (<span id="f-cnt-active">0</span>)</button>
+          <button type="button" class="filter-btn" data-filter="open">Offen (<span id="f-cnt-open">30</span>)</button>
+          <button type="button" class="filter-btn" data-filter="done">Fertig (<span id="f-cnt-done">0</span>)</button>
+        </div>
+      </div>
+      <div class="waves-board" id="wp-board"></div>
+    </section>
+
+    <!-- f) Two-Column Bottom Section: Git Feed & Activity Log -->
+    <div class="bottom-two-col">
+      <section class="card" aria-label="Live Git Commit Feed">
+        <div class="section-header">
+          <div class="section-title">
+            <span class="accent-dot"></span>
+            <span>Live Git Commit Feed</span>
+          </div>
+          <div class="section-subtitle tabular" id="git-feed-count">0 Commits</div>
+        </div>
+        <div class="feed-scroll" id="git-feed"></div>
+      </section>
+
+      <section class="card" aria-label="Chronologisches Aktivitätsprotokoll">
+        <div class="section-header">
+          <div class="section-title">
+            <span class="accent-dot" style="background: var(--cyan); box-shadow: 0 0 10px var(--cyan);"></span>
+            <span>Chronologisches Aktivitätsprotokoll</span>
+          </div>
+          <div class="section-subtitle tabular" id="logs-count">0 Einträge</div>
+        </div>
+        <div class="feed-scroll" id="activity-logs"></div>
+      </section>
+    </div>
+
+    <!-- g) Preview & Verification Panel -->
+    <section class="card" aria-label="Vorschau und Verifikation">
+      <div class="section-header">
+        <div class="section-title">
+          <span class="accent-dot" style="background: var(--violet); box-shadow: 0 0 10px var(--violet);"></span>
+          <span>Vorschau &amp; Verifikation (IntelliJ 2026.3 Sandbox)</span>
+        </div>
+        <div class="section-subtitle tabular" id="screenshots-count">0 Screenshots</div>
+      </div>
+      <div class="preview-body" id="preview-panel"></div>
+    </section>
+  </div>
+
+  <!-- DAG Hover Tooltip -->
+  <div class="dag-tooltip" id="dag-tooltip" role="tooltip"></div>
+
+  <!-- Screenshot Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot-Vorschau">
+    <div class="lightbox-inner">
+      <img id="lightbox-img" alt="Verifikations-Screenshot" />
+      <div class="lightbox-bar">
+        <span id="lightbox-caption"></span>
+        <button type="button" class="lightbox-close" id="lightbox-close-btn">Schließen (Esc)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const POLL_INTERVAL_MS = 2000;
+      const STATUS_LABELS = {
+        pending: "Offen",
+        in_progress: "In Arbeit",
+        verifying: "Verifikation",
+        done: "Fertig",
+        blocked: "Blockiert",
+      };
+      const CHECK_LABELS = {
+        pass: "Bestanden",
+        fail: "Fehler",
+        unknown: "Ausstehend",
+      };
+      const MODEL_COLORS = {
+        Neon: "#38bdf8",
+        Argon: "#a78bfa",
+        Carbon: "#10b981",
+        Hydrogen: "#94a3b8",
+      };
+
+      let currentState = null;
+      let lastRenderedUpdatedAt = null;
+      let currentFilter = "all";
+      let hoveredNodeId = null;
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function formatDuration(ms) {
+        if (!Number.isFinite(ms) || ms < 0) return "00:00";
+        const totalSec = Math.floor(ms / 1000);
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        const pad = (n) => String(n).padStart(2, "0");
+        return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+      }
+
+      function formatDurationHMS(ms) {
+        if (!Number.isFinite(ms) || ms < 0) return "00:00:00";
+        const totalSec = Math.floor(ms / 1000);
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${pad(h)}:${pad(m)}:${pad(s)}`;
+      }
+
+      function formatClockTime(iso) {
+        if (!iso) return "–";
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return "–";
+        return d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      }
+
+      function resolveAssetPath(rawPath) {
+        const p = String(rawPath || "").trim();
+        if (!p) return "";
+        if (/^(https?:|data:|file:|\/)/i.test(p)) return p;
+        const normalized = p.replace(/\\/g, "/");
+        if (normalized.startsWith("harness/")) {
+          return `./${normalized.slice("harness/".length)}`;
+        }
+        if (normalized.startsWith("./") || normalized.startsWith("../")) {
+          return normalized;
+        }
+        return `../${normalized}`;
+      }
+
+      function computeActiveWave(packages) {
+        if (!packages || packages.length === 0) return "–";
+        const maxWave = Math.max(...packages.map((p) => Number(p.wave) || 0));
+        const active = packages.filter((p) => p.status === "in_progress" || p.status === "verifying");
+        if (active.length > 0) {
+          const waves = [...new Set(active.map((p) => p.wave))].sort((a, b) => a - b);
+          return `Wave ${waves.join(", ")}`;
+        }
+        const pending = packages.filter((p) => p.status === "pending" || p.status === "blocked");
+        if (pending.length === 0) {
+          return `Abgeschlossen (Wave ${maxWave})`;
+        }
+        const nextWave = Math.min(...pending.map((p) => p.wave));
+        return `Wave ${nextWave} (Bereit)`;
+      }
+
+      function classifySandboxBadge(statusText) {
+        if (!statusText) return "badge-unknown";
+        const lower = statusText.toLowerCase();
+        if (/(fail|error|crash|abbruch|fehler|blocked)/.test(lower)) return "badge-fail";
+        if (/(pass|verified|green|grün|ok|bereit|ready|running|aktiv|online|gestartet)/.test(lower)) return "badge-pass";
+        if (/(start|build|verify|prüf|boot|warm|pending|init)/.test(lower)) return "badge-verifying";
+        return "badge-violet";
+      }
+
+      function renderHeader(state) {
+        if (state.project) {
+          document.getElementById("header-project-title").textContent = state.project;
+        }
+        const packages = state.packages || [];
+        const total = packages.length || 30;
+        const counts = { done: 0, verifying: 0, in_progress: 0, blocked: 0, pending: 0 };
+        for (const wp of packages) {
+          counts[wp.status] = (counts[wp.status] || 0) + 1;
+        }
+        const pct = total > 0 ? Math.round((counts.done / total) * 100) : 0;
+
+        document.getElementById("progress-label").textContent = `${counts.done} / ${total} Pakete (${pct}%)`;
+        document.getElementById("cnt-done").textContent = counts.done;
+        document.getElementById("cnt-verifying").textContent = counts.verifying;
+        document.getElementById("cnt-inprogress").textContent = counts.in_progress;
+        document.getElementById("cnt-blocked").textContent = counts.blocked;
+        document.getElementById("cnt-pending").textContent = counts.pending;
+
+        document.getElementById("seg-done").style.width = `${(counts.done / total) * 100}%`;
+        document.getElementById("seg-verifying").style.width = `${(counts.verifying / total) * 100}%`;
+        document.getElementById("seg-in_progress").style.width = `${(counts.in_progress / total) * 100}%`;
+        document.getElementById("seg-blocked").style.width = `${(counts.blocked / total) * 100}%`;
+
+        document.getElementById("header-active-wave").textContent = computeActiveWave(packages);
+        document.getElementById("header-updated-at").textContent = `Stand: ${formatClockTime(state.updatedAt)}`;
+
+        document.getElementById("f-cnt-all").textContent = total;
+        document.getElementById("f-cnt-active").textContent = counts.in_progress + counts.verifying;
+        document.getElementById("f-cnt-open").textContent = counts.pending + counts.blocked;
+        document.getElementById("f-cnt-done").textContent = counts.done;
+      }
+
+      function renderKpis(state) {
+        const m = state.metrics || {};
+        const comp = m.compile || "unknown";
+        const bld = m.build || "unknown";
+        const ver = m.verify || "unknown";
+
+        document.getElementById("kpi-compile").innerHTML =
+          `<span class="status-badge badge-${escapeHtml(comp)}">${escapeHtml(CHECK_LABELS[comp] || comp)}</span>`;
+
+        document.getElementById("kpi-build-verify").innerHTML = `
+          <span class="status-badge compact badge-${escapeHtml(bld)}">Build: ${escapeHtml(CHECK_LABELS[bld] || bld)}</span>
+          <span class="status-badge compact badge-${escapeHtml(ver)}">Verify: ${escapeHtml(CHECK_LABELS[ver] || ver)}</span>
+        `;
+
+        const passed = Number(m.testsPassed || 0);
+        const totalTests = Number(m.testsTotal || 0);
+        document.getElementById("kpi-tests").textContent = `${passed} / ${totalTests}`;
+        const rateText =
+          totalTests > 0
+            ? `${Math.round((passed / totalTests) * 100)}% bestanden • ./gradlew test`
+            : "Noch keine Testläufe";
+        document.getElementById("kpi-tests-rate").textContent = rateText;
+
+        const loc = Number(m.sourceLoc || 0);
+        const files = Number(m.sourceFiles || 0);
+        document.getElementById("kpi-loc").textContent = `${loc.toLocaleString("de-DE")} LOC`;
+        document.getElementById("kpi-files").textContent = `${files} ${files === 1 ? "Datei" : "Dateien"}`;
+
+        const commits = Number(m.gitCommits || 0);
+        document.getElementById("kpi-commits").textContent = commits.toLocaleString("de-DE");
+        const latestCommit = Array.isArray(state.git) && state.git[0] ? state.git[0] : null;
+        const lastCommitEl = document.getElementById("kpi-last-commit");
+        if (latestCommit) {
+          const snippet = `${latestCommit.shortHash}: ${latestCommit.subject}`;
+          lastCommitEl.textContent = snippet;
+          lastCommitEl.title = snippet;
+        } else {
+          lastCommitEl.textContent = "Noch kein Commit";
+          lastCommitEl.title = "";
+        }
+
+        // Model distribution stacked bar
+        const packages = state.packages || [];
+        const modelCounts = { Neon: 0, Argon: 0, Carbon: 0, Hydrogen: 0 };
+        for (const wp of packages) {
+          if (wp.model in modelCounts) modelCounts[wp.model] += 1;
+        }
+        const totalPkg = packages.length || 1;
+        document.getElementById("kpi-model-bar").innerHTML = Object.entries(modelCounts)
+          .map(([model, count]) => {
+            const w = (count / totalPkg) * 100;
+            return `<div title="${model}: ${count} Pakete" style="width:${w}%;background:${MODEL_COLORS[model]}"></div>`;
+          })
+          .join("");
+        document.getElementById("kpi-model-legend").innerHTML = Object.entries(modelCounts)
+          .map(
+            ([model, count]) =>
+              `<span class="model-legend-item"><span class="mini-dot" style="background:${MODEL_COLORS[model]}"></span>${model} <strong class="tabular">${count}</strong></span>`
+          )
+          .join("");
+      }
+
+      function renderSpotlight(state) {
+        const container = document.getElementById("spotlight-body");
+        const active = (state.packages || []).filter(
+          (wp) => wp.status === "in_progress" || wp.status === "verifying"
+        );
+        document.getElementById("spotlight-count").textContent = `${active.length} aktiv`;
+
+        if (active.length === 0) {
+          container.innerHTML = `<div class="empty-state">Aktuell kein aktiver Subagent — bereit für die nächste Wave im TwinCAT-3.1-ST-Build.</div>`;
+          return;
+        }
+
+        container.innerHTML = `<div class="spotlight-grid">${active
+          .map((wp) => {
+            const isVerifying = wp.status === "verifying";
+            const elapsedMs = wp.startedAt ? Date.now() - new Date(wp.startedAt).getTime() : 0;
+            const filesHtml =
+              Array.isArray(wp.files) && wp.files.length > 0
+                ? `<div class="pill-row">${wp.files
+                    .map((f) => `<span class="pill effort-pill tabular">${escapeHtml(f)}</span>`)
+                    .join("")}</div>`
+                : "";
+            return `
+              <article class="agent-card ${isVerifying ? "is-verifying" : ""}">
+                <div class="agent-card-top">
+                  <div class="pill-row">
+                    <span class="wp-id-pill">${escapeHtml(wp.id)}</span>
+                    <span class="pill wave-pill">W${escapeHtml(wp.wave)}</span>
+                    <span class="pill model-${escapeHtml(wp.model)}">${escapeHtml(wp.model)}</span>
+                    <span class="pill effort-pill">${escapeHtml(wp.effort)}</span>
+                  </div>
+                  <span class="status-badge badge-${escapeHtml(wp.status)}">${escapeHtml(STATUS_LABELS[wp.status] || wp.status)}</span>
+                </div>
+                <div class="agent-title">${escapeHtml(wp.title)}</div>
+                <div class="agent-meta-row">
+                  <span>Agent: <strong>${escapeHtml(wp.agent || "Subagent")}</strong> • ${escapeHtml(wp.aspect)}</span>
+                  <span class="tabular" data-tick-since="${escapeHtml(wp.startedAt || "")}">${formatDuration(elapsedMs)}</span>
+                </div>
+                ${wp.note ? `<div class="agent-note">${escapeHtml(wp.note)}</div>` : ""}
+                ${filesHtml}
+              </article>
+            `;
+          })
+          .join("")}</div>`;
+      }
+
+      function renderDag(state) {
+        const wrapper = document.getElementById("dag-wrapper");
+        const packages = state.packages || [];
+        if (packages.length === 0) {
+          wrapper.innerHTML = `<div class="empty-state">Keine Work Packages vorhanden.</div>`;
+          return;
+        }
+
+        const maxWave = Math.max(9, ...packages.map((p) => Number(p.wave) || 0));
+        const waveCount = maxWave + 1;
+        document.getElementById("dag-section-title").textContent =
+          `Wave-Abhängigkeitsgraph (DAG • Waves 0–${maxWave})`;
+
+        const waves = Array.from({ length: waveCount }, (_, w) =>
+          packages.filter((p) => p.wave === w)
+        );
+        const maxRows = Math.max(1, ...waves.map((list) => list.length));
+
+        const padX = 20;
+        const padTop = 46;
+        const padBottom = 22;
+        const colW = 148;
+        const colGap = 42;
+        const rowH = 54;
+        const rowGap = 14;
+        const totalContentH = maxRows * rowH + Math.max(0, maxRows - 1) * rowGap;
+        const svgW = padX * 2 + waveCount * colW + Math.max(0, waveCount - 1) * colGap;
+        const svgH = padTop + totalContentH + padBottom;
+
+        const positions = new Map();
+        waves.forEach((list, waveIdx) => {
+          const x = padX + waveIdx * (colW + colGap);
+          const colContentH = list.length * rowH + Math.max(0, list.length - 1) * rowGap;
+          const startY = padTop + Math.round((totalContentH - colContentH) / 2);
+          list.forEach((wp, rowIdx) => {
+            const y = startY + rowIdx * (rowH + rowGap);
+            positions.set(wp.id, { x, y, wp, rowIdx });
+          });
+        });
+
+        const pkgById = new Map(packages.map((p) => [p.id, p]));
+        const dependentsById = new Map(packages.map((p) => [p.id, []]));
+        for (const wp of packages) {
+          for (const depId of wp.deps || []) {
+            if (dependentsById.has(depId)) {
+              dependentsById.get(depId).push(wp.id);
+            }
+          }
+        }
+
+        // Subtle column guide rails + column headers
+        const colHeadersSvg = waves
+          .map((list, waveIdx) => {
+            const x = padX + waveIdx * (colW + colGap);
+            const doneCount = list.filter((p) => p.status === "done").length;
+            const hasActive = list.some((p) => p.status === "in_progress" || p.status === "verifying");
+            const allDone = list.length > 0 && doneCount === list.length;
+            const headerStroke = hasActive
+              ? "rgba(56, 189, 248, 0.55)"
+              : allDone
+                ? "rgba(16, 185, 129, 0.48)"
+                : "rgba(148, 163, 184, 0.18)";
+            const headerFill = hasActive ? "#7dd3fc" : allDone ? "#6ee7b7" : "#94a3b8";
+            return `
+              <g>
+                <rect x="${x - 5}" y="${padTop - 8}" width="${colW + 10}" height="${totalContentH + 16}" rx="10" fill="rgba(15, 21, 30, 0.34)" stroke="rgba(148, 163, 184, 0.06)" />
+                <rect x="${x}" y="8" width="${colW}" height="24" rx="6" fill="rgba(9, 13, 18, 0.85)" stroke="${headerStroke}" />
+                <text x="${x + 10}" y="24" fill="${headerFill}" font-size="11" font-weight="700" font-family="ui-monospace, monospace">WAVE ${waveIdx}</text>
+                <text x="${x + colW - 10}" y="24" text-anchor="end" fill="#64748b" font-size="11" font-family="ui-monospace, monospace">${doneCount}/${list.length}</text>
+              </g>
+            `;
+          })
+          .join("");
+
+        // Bezier edges
+        const edgesSvg = [];
+        for (const targetWp of packages) {
+          const toPos = positions.get(targetWp.id);
+          if (!toPos) continue;
+          for (const depId of targetWp.deps || []) {
+            const fromPos = positions.get(depId);
+            const depWp = pkgById.get(depId);
+            if (!fromPos || !depWp) continue;
+
+            let d;
+            if (fromPos.wp.wave === toPos.wp.wave) {
+              const xEdge = fromPos.x + colW;
+              const y1 = fromPos.y + rowH * 0.5;
+              const y2 = toPos.y + rowH * 0.5;
+              const rowDelta = Math.abs(toPos.rowIdx - fromPos.rowIdx);
+              const arcOffset = 18 + Math.min(rowDelta, 3) * 9;
+              d = `M ${xEdge} ${y1} C ${xEdge + arcOffset} ${y1}, ${xEdge + arcOffset} ${y2}, ${xEdge} ${y2}`;
+            } else {
+              const x1 = fromPos.x + colW;
+              const y1 = fromPos.y + rowH * 0.5;
+              const x2 = toPos.x;
+              const y2 = toPos.y + rowH * 0.5;
+              const span = Math.max(1, toPos.wp.wave - fromPos.wp.wave);
+              const dx = Math.max(24, (x2 - x1) * (span > 1 ? 0.42 : 0.52));
+              d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+            }
+
+            const isDoneEdge = depWp.status === "done" && targetWp.status === "done";
+            const isActiveEdge =
+              depWp.status === "done" &&
+              (targetWp.status === "in_progress" || targetWp.status === "verifying");
+            const edgeClass = isDoneEdge ? "edge-done" : isActiveEdge ? "edge-active" : "";
+
+            edgesSvg.push(
+              `<path class="dag-edge ${edgeClass}" data-from="${escapeHtml(depId)}" data-to="${escapeHtml(targetWp.id)}" d="${d}" />`
+            );
+          }
+        }
+
+        // Nodes
+        const statusPalette = {
+          done: { fill: "#0a2a21", stroke: "#10b981", badge: "#10b981" },
+          in_progress: { fill: "#0c2536", stroke: "#38bdf8", badge: "#38bdf8" },
+          verifying: { fill: "#2c200b", stroke: "#f59e0b", badge: "#f59e0b" },
+          blocked: { fill: "#300f1b", stroke: "#e11d48", badge: "#e11d48" },
+          pending: { fill: "#121a25", stroke: "#334155", badge: "#475569" },
+        };
+
+        const nodesSvg = packages
+          .map((wp) => {
+            const pos = positions.get(wp.id);
+            if (!pos) return "";
+            const pal = statusPalette[wp.status] || statusPalette.pending;
+            const shortTitle = wp.title.length > 20 ? `${wp.title.slice(0, 19)}…` : wp.title;
+            const shortAspect = wp.aspect.length > 18 ? `${wp.aspect.slice(0, 17)}…` : wp.aspect;
+            const modelColor = MODEL_COLORS[wp.model] || "#94a3b8";
+
+            return `
+              <g class="dag-node status-${escapeHtml(wp.status)}" data-wp-id="${escapeHtml(wp.id)}">
+                <rect class="dag-node-rect" x="${pos.x}" y="${pos.y}" width="${colW}" height="${rowH}" rx="9" fill="${pal.fill}" stroke="${pal.stroke}" stroke-width="1.6" />
+                <circle cx="${pos.x + 12}" cy="${pos.y + 15}" r="3.8" fill="${pal.badge}" />
+                <text x="${pos.x + 21}" y="${pos.y + 19}" fill="#ffffff" font-size="11.5" font-weight="700" font-family="ui-monospace, monospace">${escapeHtml(wp.id)}</text>
+                <circle cx="${pos.x + colW - 12}" cy="${pos.y + 15}" r="3.6" fill="${modelColor}" />
+                <text x="${pos.x + 10}" y="${pos.y + 34}" fill="#e2e8f0" font-size="10.2" font-weight="500" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">${escapeHtml(shortTitle)}</text>
+                <text x="${pos.x + 10}" y="${pos.y + 46}" fill="#64748b" font-size="9.2" font-family="ui-monospace, monospace">${escapeHtml(shortAspect)}</text>
+              </g>
+            `;
+          })
+          .join("");
+
+        wrapper.innerHTML = `
+          <svg class="dag-svg" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="Abhängigkeitsgraph über Waves 0 bis ${maxWave}">
+            <g class="dag-headers">${colHeadersSvg}</g>
+            <g class="dag-edges">${edgesSvg.join("")}</g>
+            <g class="dag-nodes">${nodesSvg}</g>
+          </svg>
+        `;
+
+        bindDagInteractions(wrapper, pkgById, dependentsById);
+      }
+
+      function bindDagInteractions(wrapper, pkgById, dependentsById) {
+        const tooltip = document.getElementById("dag-tooltip");
+        const nodes = wrapper.querySelectorAll(".dag-node");
+        const edges = wrapper.querySelectorAll(".dag-edge");
+
+        function applyHighlight(wpId) {
+          if (!wpId) {
+            nodes.forEach((n) => n.classList.remove("node-dimmed"));
+            edges.forEach((e) =>
+              e.classList.remove("edge-dimmed", "edge-highlight-in", "edge-highlight-out")
+            );
+            return;
+          }
+
+          const connected = new Set([wpId]);
+          edges.forEach((edge) => {
+            const from = edge.getAttribute("data-from");
+            const to = edge.getAttribute("data-to");
+            edge.classList.remove("edge-dimmed", "edge-highlight-in", "edge-highlight-out");
+            if (to === wpId) {
+              edge.classList.add("edge-highlight-in");
+              connected.add(from);
+            } else if (from === wpId) {
+              edge.classList.add("edge-highlight-out");
+              connected.add(to);
+            } else {
+              edge.classList.add("edge-dimmed");
+            }
+          });
+
+          nodes.forEach((node) => {
+            const id = node.getAttribute("data-wp-id");
+            node.classList.toggle("node-dimmed", !connected.has(id));
+          });
+        }
+
+        function positionTooltip(clientX, clientY) {
+          const pad = 14;
+          const rect = tooltip.getBoundingClientRect();
+          let left = clientX + pad;
+          let top = clientY + pad;
+          if (left + rect.width > window.innerWidth - 10) {
+            left = Math.max(10, clientX - rect.width - pad);
+          }
+          if (top + rect.height > window.innerHeight - 10) {
+            top = Math.max(10, clientY - rect.height - pad);
+          }
+          tooltip.style.left = `${left}px`;
+          tooltip.style.top = `${top}px`;
+        }
+
+        nodes.forEach((node) => {
+          node.addEventListener("mouseenter", (evt) => {
+            const wpId = node.getAttribute("data-wp-id");
+            hoveredNodeId = wpId;
+            applyHighlight(wpId);
+
+            const wp = pkgById.get(wpId);
+            if (!wp) return;
+
+            const depsText = wp.deps && wp.deps.length > 0 ? wp.deps.join(", ") : "Keine";
+            const outs = dependentsById.get(wpId) || [];
+            const outsText = outs.length > 0 ? outs.join(", ") : "Endpaket";
+
+            tooltip.innerHTML = `
+              <div class="tt-head">
+                <div class="pill-row">
+                  <span class="wp-id-pill">${escapeHtml(wp.id)}</span>
+                  <span class="pill model-${escapeHtml(wp.model)}">${escapeHtml(wp.model)}</span>
+                  <span class="pill effort-pill">${escapeHtml(wp.effort)}</span>
+                </div>
+                <span class="status-badge compact badge-${escapeHtml(wp.status)}">${escapeHtml(STATUS_LABELS[wp.status] || wp.status)}</span>
+              </div>
+              <div class="tt-title">${escapeHtml(wp.title)}</div>
+              <div class="tt-row"><strong>Aspekt:</strong> ${escapeHtml(wp.aspect)} • <strong>Phase ${wp.phase} / Wave ${wp.wave}</strong></div>
+              <div class="tt-row"><strong>Vorgänger:</strong> <span class="tabular">${escapeHtml(depsText)}</span></div>
+              <div class="tt-row"><strong>Entsperrt:</strong> <span class="tabular">${escapeHtml(outsText)}</span></div>
+              ${wp.agent ? `<div class="tt-row"><strong>Agent:</strong> ${escapeHtml(wp.agent)}</div>` : ""}
+              ${wp.note ? `<div class="tt-row"><strong>Notiz:</strong> ${escapeHtml(wp.note)}</div>` : ""}
+              ${wp.targetFiles ? `<div class="tt-row"><strong>Dateien:</strong> <span class="tt-files">${escapeHtml(wp.targetFiles)}</span></div>` : ""}
+              <div class="tt-row"><strong>Abnahme:</strong> ${escapeHtml(wp.acceptance)}</div>
+            `;
+            tooltip.classList.add("visible");
+            positionTooltip(evt.clientX, evt.clientY);
+          });
+
+          node.addEventListener("mousemove", (evt) => {
+            if (tooltip.classList.contains("visible")) {
+              positionTooltip(evt.clientX, evt.clientY);
+            }
+          });
+
+          node.addEventListener("mouseleave", () => {
+            hoveredNodeId = null;
+            applyHighlight(null);
+            tooltip.classList.remove("visible");
+          });
+
+          node.addEventListener("click", () => {
+            const wpId = node.getAttribute("data-wp-id");
+            const cardEl = document.querySelector(`.wp-card[data-wp-card="${CSS.escape(wpId)}"]`);
+            if (cardEl) {
+              cardEl.scrollIntoView({ behavior: "smooth", block: "center" });
+              cardEl.classList.remove("flash-focus");
+              void cardEl.offsetWidth;
+              cardEl.classList.add("flash-focus");
+              setTimeout(() => cardEl.classList.remove("flash-focus"), 1500);
+            }
+          });
+        });
+
+        if (hoveredNodeId) {
+          applyHighlight(hoveredNodeId);
+        }
+      }
+
+      function matchesFilter(wp, filter) {
+        if (filter === "active") return wp.status === "in_progress" || wp.status === "verifying";
+        if (filter === "open") return wp.status === "pending" || wp.status === "blocked";
+        if (filter === "done") return wp.status === "done";
+        return true;
+      }
+
+      function renderWpBoard(state) {
+        const board = document.getElementById("wp-board");
+        const packages = (state.packages || []).filter((wp) => matchesFilter(wp, currentFilter));
+
+        if (packages.length === 0) {
+          board.innerHTML = `<div class="empty-state">Keine Work Packages für den gewählten Filter vorhanden.</div>`;
+          return;
+        }
+
+        const phaseMap = new Map((state.phases || []).map((ph) => [ph.id, ph.name]));
+        const waveGroups = new Map();
+        for (const wp of packages) {
+          if (!waveGroups.has(wp.wave)) waveGroups.set(wp.wave, []);
+          waveGroups.get(wp.wave).push(wp);
+        }
+
+        const sortedWaves = [...waveGroups.keys()].sort((a, b) => a - b);
+        board.innerHTML = sortedWaves
+          .map((wave) => {
+            const list = waveGroups.get(wave);
+            const phaseNames = [...new Set(list.map((w) => phaseMap.get(w.phase) || `Phase ${w.phase}`))];
+            const doneCount = list.filter((w) => w.status === "done").length;
+
+            const cardsHtml = list
+              .map((wp) => {
+                let durationHtml = "–";
+                if (wp.startedAt && wp.completedAt) {
+                  const ms = new Date(wp.completedAt).getTime() - new Date(wp.startedAt).getTime();
+                  durationHtml = formatDuration(ms);
+                } else if (wp.startedAt && (wp.status === "in_progress" || wp.status === "verifying")) {
+                  const ms = Date.now() - new Date(wp.startedAt).getTime();
+                  durationHtml = `<span data-tick-since="${escapeHtml(wp.startedAt)}">${formatDuration(ms)}</span>`;
+                }
+
+                const activeFilesHtml =
+                  Array.isArray(wp.files) && wp.files.length > 0
+                    ? `<div class="pill-row">${wp.files
+                        .slice(0, 4)
+                        .map((f) => `<span class="pill effort-pill tabular">${escapeHtml(f)}</span>`)
+                        .join("")}${wp.files.length > 4 ? `<span class="pill effort-pill tabular">+${wp.files.length - 4}</span>` : ""}</div>`
+                    : "";
+
+                return `
+                  <article class="wp-card status-${escapeHtml(wp.status)}" data-wp-card="${escapeHtml(wp.id)}" title="${escapeHtml(wp.targetFiles || "")}">
+                    <div class="wp-card-head">
+                      <div class="pill-row">
+                        <span class="wp-id-pill">${escapeHtml(wp.id)}</span>
+                        <span class="pill model-${escapeHtml(wp.model)}">${escapeHtml(wp.model)}</span>
+                        <span class="pill effort-pill">${escapeHtml(wp.effort)}</span>
+                      </div>
+                      <span class="status-badge compact badge-${escapeHtml(wp.status)}">${escapeHtml(STATUS_LABELS[wp.status] || wp.status)}</span>
+                    </div>
+                    <div class="wp-card-title">${escapeHtml(wp.title)}</div>
+                    <div class="wp-card-aspect">${escapeHtml(wp.aspect)}${wp.agent ? ` • ${escapeHtml(wp.agent)}` : ""}</div>
+                    ${wp.note ? `<div class="wp-note">${escapeHtml(wp.note)}</div>` : ""}
+                    ${activeFilesHtml}
+                    <div class="wp-card-footer">
+                      <span class="tabular">Deps: ${wp.deps.length > 0 ? escapeHtml(wp.deps.join(", ")) : "–"}</span>
+                      <span class="tabular">Dauer: ${durationHtml}</span>
+                    </div>
+                  </article>
+                `;
+              })
+              .join("");
+
+            return `
+              <div class="wave-group">
+                <div class="wave-group-header">
+                  <span><span class="wave-badge-label">WAVE ${wave}</span>${escapeHtml(phaseNames.join(" / "))}</span>
+                  <span class="tabular" style="color: var(--text-secondary)">${doneCount} / ${list.length} fertig</span>
+                </div>
+                <div class="wp-cards-grid">${cardsHtml}</div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      function renderGitFeed(state) {
+        const container = document.getElementById("git-feed");
+        const commits = Array.isArray(state.git) ? state.git : [];
+        document.getElementById("git-feed-count").textContent = `${state.metrics?.gitCommits ?? commits.length} Commits`;
+
+        if (commits.length === 0) {
+          container.innerHTML = `<div class="empty-state">Noch keine Git-Commits im Repository gefunden (Git-Init erfolgt in WP-02).</div>`;
+          return;
+        }
+
+        container.innerHTML = commits
+          .map(
+            (c) => `
+              <div class="commit-item">
+                <span class="hash-pill" title="${escapeHtml(c.hash || "")}">${escapeHtml(c.shortHash || c.hash?.slice(0, 7))}</span>
+                <span class="commit-subject" title="${escapeHtml(c.subject)}${c.author ? ` (${escapeHtml(c.author)})` : ""}">${escapeHtml(c.subject)}</span>
+                <span class="commit-date tabular" title="${escapeHtml(c.date || "")}">${escapeHtml(formatClockTime(c.date))}</span>
+              </div>
+            `
+          )
+          .join("");
+      }
+
+      function renderActivityLogs(state) {
+        const container = document.getElementById("activity-logs");
+        const logs = Array.isArray(state.logs) ? state.logs : [];
+        document.getElementById("logs-count").textContent = `${logs.length} Einträge`;
+
+        if (logs.length === 0) {
+          container.innerHTML = `<div class="empty-state">Noch keine Aktivitäten protokolliert.</div>`;
+          return;
+        }
+
+        const ordered = [...logs].reverse();
+        container.innerHTML = ordered
+          .map(
+            (entry) => `
+              <div class="log-item level-${escapeHtml(entry.level || "info")}">
+                <span class="log-time tabular">${escapeHtml(formatClockTime(entry.timestamp))}</span>
+                <span class="log-source">${escapeHtml(entry.source || "System")}</span>
+                <span class="log-msg">${escapeHtml(entry.message)}</span>
+              </div>
+            `
+          )
+          .join("");
+      }
+
+      function renderPreviewPanel(state) {
+        const container = document.getElementById("preview-panel");
+        const m = state.metrics || {};
+        const shots = Array.isArray(m.screenshots) ? m.screenshots : [];
+        document.getElementById("screenshots-count").textContent = `${shots.length} ${shots.length === 1 ? "Screenshot" : "Screenshots"}`;
+
+        const sandboxText = m.sandboxStatus ? String(m.sandboxStatus).trim() : "";
+        const sandboxBadgeClass = classifySandboxBadge(sandboxText);
+
+        const comp = m.compile || "unknown";
+        const bld = m.build || "unknown";
+        const ver = m.verify || "unknown";
+
+        const sandboxBar = `
+          <div class="sandbox-bar">
+            <div class="sandbox-meta">
+              <div class="sandbox-title">
+                <span>IntelliJ IDEA 2026.3 Sandbox (<code>./gradlew runIde</code>)</span>
+                <span class="status-badge compact ${sandboxBadgeClass}">${escapeHtml(sandboxText || "Standby / Offline")}</span>
+              </div>
+              <div class="sandbox-desc">
+                ${sandboxText
+                  ? "Aktueller Verifikations- und Sandbox-Status des TwinCAT-3.1-ST-Plugins."
+                  : "Sobald ./gradlew runIde oder verifyPlugin läuft, erscheint hier der Live-Status der IntelliJ-2026.3-Sandbox."}
+              </div>
+            </div>
+            <div class="sandbox-badges">
+              <span class="status-badge compact badge-${escapeHtml(comp)}">Compile: ${escapeHtml(CHECK_LABELS[comp] || comp)}</span>
+              <span class="status-badge compact badge-${escapeHtml(bld)}">Build: ${escapeHtml(CHECK_LABELS[bld] || bld)}</span>
+              <span class="status-badge compact badge-${escapeHtml(ver)}">Verify: ${escapeHtml(CHECK_LABELS[ver] || ver)}</span>
+            </div>
+          </div>
+        `;
+
+        const shotsHtml =
+          shots.length > 0
+            ? `<div class="screenshots-grid">${shots
+                .map((s) => {
+                  const src = resolveAssetPath(s);
+                  return `
+                    <div class="shot-card" data-shot-src="${escapeHtml(src)}" data-shot-label="${escapeHtml(s)}">
+                      <img src="${escapeHtml(src)}" alt="${escapeHtml(s)}" loading="lazy" />
+                      <div class="shot-caption" title="${escapeHtml(s)}">${escapeHtml(s)}</div>
+                    </div>
+                  `;
+                })
+                .join("")}</div>`
+            : `<div class="empty-state" style="padding:16px;">Noch keine Verifikations-Screenshots hinterlegt (z. B. Plain-Text-ST-Editor, IntelliJ Build-Window, TwinCAT ADS Log).</div>`;
+
+        container.innerHTML = `${sandboxBar}${shotsHtml}`;
+
+        container.querySelectorAll(".shot-card").forEach((card) => {
+          card.addEventListener("click", () => {
+            const src = card.getAttribute("data-shot-src");
+            const label = card.getAttribute("data-shot-label") || "";
+            if (!src) return;
+            document.getElementById("lightbox-img").src = src;
+            document.getElementById("lightbox-caption").textContent = label;
+            document.getElementById("lightbox").classList.add("open");
+          });
+        });
+      }
+
+      function renderAll(state) {
+        renderHeader(state);
+        renderKpis(state);
+        renderSpotlight(state);
+        renderDag(state);
+        renderWpBoard(state);
+        renderGitFeed(state);
+        renderActivityLogs(state);
+        renderPreviewPanel(state);
+        updateLiveTickers();
+      }
+
+      function updateLiveTickers() {
+        const liveBadge = document.getElementById("live-badge");
+        const liveText = document.getElementById("live-badge-text");
+        const elapsedEl = document.getElementById("header-elapsed");
+
+        if (!currentState) {
+          liveBadge.className = "live-badge waiting";
+          liveText.textContent = "Warte auf state.js…";
+          return;
+        }
+
+        const updatedMs = new Date(currentState.updatedAt).getTime();
+        const ageSec = Number.isFinite(updatedMs) ? Math.max(0, Math.floor((Date.now() - updatedMs) / 1000)) : 0;
+        const isStale = ageSec > 15;
+        liveBadge.className = `live-badge${isStale ? " stale" : ""}`;
+        liveText.textContent = `LIVE • Aktualisiert vor ${ageSec}s`;
+
+        if (currentState.startedAt) {
+          const allDone =
+            Array.isArray(currentState.packages) &&
+            currentState.packages.length > 0 &&
+            currentState.packages.every((p) => p.status === "done");
+          const endTime = allDone && updatedMs ? updatedMs : Date.now();
+          const elapsed = endTime - new Date(currentState.startedAt).getTime();
+          elapsedEl.textContent = formatDurationHMS(elapsed);
+        }
+
+        document.querySelectorAll("[data-tick-since]").forEach((el) => {
+          const since = el.getAttribute("data-tick-since");
+          if (!since) return;
+          const ms = Date.now() - new Date(since).getTime();
+          el.textContent = formatDuration(ms);
+        });
+      }
+
+      function pollStateScript() {
+        const oldLoader = document.getElementById("harness-state-loader");
+        if (oldLoader && oldLoader.parentNode) {
+          oldLoader.parentNode.removeChild(oldLoader);
+        }
+
+        const script = document.createElement("script");
+        script.id = "harness-state-loader";
+        script.src = `./state.js?t=${Date.now()}`;
+        script.async = true;
+
+        script.onload = () => {
+          const incoming = window.__HARNESS_STATE__;
+          if (!incoming || typeof incoming !== "object") return;
+          currentState = incoming;
+          if (incoming.updatedAt !== lastRenderedUpdatedAt) {
+            lastRenderedUpdatedAt = incoming.updatedAt;
+            renderAll(incoming);
+          } else {
+            updateLiveTickers();
+          }
+        };
+
+        script.onerror = () => {
+          updateLiveTickers();
+        };
+
+        document.head.appendChild(script);
+      }
+
+      function closeLightbox() {
+        document.getElementById("lightbox").classList.remove("open");
+      }
+
+      // Passive filter buttons
+      document.getElementById("wp-filters").addEventListener("click", (evt) => {
+        const btn = evt.target.closest(".filter-btn");
+        if (!btn) return;
+        const filter = btn.getAttribute("data-filter");
+        if (!filter || filter === currentFilter) return;
+        currentFilter = filter;
+        document.querySelectorAll("#wp-filters .filter-btn").forEach((el) => {
+          el.classList.toggle("active", el === btn);
+        });
+        if (currentState) {
+          renderWpBoard(currentState);
+          updateLiveTickers();
+        }
+      });
+
+      // Lightbox close on backdrop click, button click, or Escape key
+      document.getElementById("lightbox").addEventListener("click", (evt) => {
+        if (evt.target === evt.currentTarget) {
+          closeLightbox();
+        }
+      });
+      document.getElementById("lightbox-close-btn").addEventListener("click", closeLightbox);
+      document.addEventListener("keydown", (evt) => {
+        if (evt.key === "Escape") {
+          closeLightbox();
+        }
+      });
+
+      // Boot polling & smooth 1-second timer updates
+      pollStateScript();
+      setInterval(pollStateScript, POLL_INTERVAL_MS);
+      setInterval(updateLiveTickers, 1000);
+    })();
+  </script>
+</body>
+</html>

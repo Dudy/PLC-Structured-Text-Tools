@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.13">
+  <GVL Name="GVL_Plant" Id="{d4026001-0003-4026-8000-000000000003}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+VAR_GLOBAL CONSTANT
+    fMaxConveyorSpeed : LREAL := 150.0;
+    nLineId : UINT := 1;
+    sLineName : STRING(40) := 'ConveyorLine_4026';
+END_VAR
+VAR_GLOBAL
+    bSafetyChainOk : BOOL := TRUE;
+    bRemoteStartCmd : BOOL := FALSE;
+    nRawSpeedSetpoint : INT := 16384;
+END_VAR]]></Declaration>
+  </GVL>
+</TcPlcObject>

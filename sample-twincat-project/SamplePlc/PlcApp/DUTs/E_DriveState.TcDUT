@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4026.13">
+  <DUT Name="E_DriveState" Id="{d4026001-0001-4026-8000-000000000001}">
+    <Declaration><![CDATA[{attribute 'qualified_only'}
+{attribute 'strict'}
+TYPE E_DriveState :
+(
+    Idle := 0,
+    Starting := 1,
+    Running := 2,
+    Stopping := 3,
+    Fault := 99
+) UINT;
+END_TYPE]]></Declaration>
+  </DUT>
+</TcPlcObject>
