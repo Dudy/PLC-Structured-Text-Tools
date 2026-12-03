@@ -5,14 +5,13 @@ import com.intellij.build.BuildViewManager
 import com.intellij.build.DefaultBuildDescriptor
 import com.intellij.build.FilePosition
 import com.intellij.build.events.BuildEvent
+import com.intellij.build.events.FileMessageEvent
+import com.intellij.build.events.FinishBuildEvent
 import com.intellij.build.events.MessageEvent
+import com.intellij.build.events.OutputBuildEvent
+import com.intellij.build.events.StartBuildEvent
 import com.intellij.build.events.impl.FailureResultImpl
-import com.intellij.build.events.impl.FileMessageEventImpl
-import com.intellij.build.events.impl.FinishBuildEventImpl
-import com.intellij.build.events.impl.MessageEventImpl
-import com.intellij.build.events.impl.OutputBuildEventImpl
 import com.intellij.build.events.impl.SkippedResultImpl
-import com.intellij.build.events.impl.StartBuildEventImpl
 import com.intellij.build.events.impl.SuccessResultImpl
 import com.intellij.execution.process.ProcessOutputType
 import com.intellij.openapi.project.Project
@@ -21,7 +20,6 @@ import de.podolak.tools.twincat.st.compiler.DiagnosticSeverity
 import de.podolak.tools.twincat.st.compiler.MappedDiagnosticLocation
 import java.nio.file.Path
 import java.util.UUID
-import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Abstraction over IntelliJ's [BuildProgressListener] / [BuildViewManager] so build orchestration
@@ -47,61 +45,6 @@ class BuildViewManagerSink private constructor(
 
     override fun onEvent(buildId: Any, event: BuildEvent) {
         listenerProvider()?.onEvent(buildId, event)
-    }
-}
-
-/**
- * Single captured event emitted through a [RecordingBuildSink].
- */
-data class RecordedBuildEvent(
-    val buildId: Any,
-    val event: BuildEvent,
-)
-
-/**
- * Thread-safe in-memory [TcBuildSink] for verifying emitted build events in unit and integration tests.
- */
-class RecordingBuildSink : TcBuildSink {
-
-    private val recorded = CopyOnWriteArrayList<RecordedBuildEvent>()
-
-    override fun onEvent(buildId: Any, event: BuildEvent) {
-        recorded.add(RecordedBuildEvent(buildId = buildId, event = event))
-    }
-
-    val records: List<RecordedBuildEvent>
-        get() = recorded.toList()
-
-    val events: List<BuildEvent>
-        get() = recorded.map { it.event }
-
-    val startEvents: List<StartBuildEventImpl>
-        get() = events.filterIsInstance<StartBuildEventImpl>()
-
-    val outputEvents: List<OutputBuildEventImpl>
-        get() = events.filterIsInstance<OutputBuildEventImpl>()
-
-    val fileMessageEvents: List<FileMessageEventImpl>
-        get() = events.filterIsInstance<FileMessageEventImpl>()
-
-    /**
-     * All [MessageEventImpl] events including [FileMessageEventImpl].
-     */
-    val allMessageEvents: List<MessageEventImpl>
-        get() = events.filterIsInstance<MessageEventImpl>()
-
-    /**
-     * Project-level [MessageEventImpl] events without a file position (excluding [FileMessageEventImpl]).
-     */
-    val projectMessageEvents: List<MessageEventImpl>
-        get() = events.filter { it is MessageEventImpl && it !is FileMessageEventImpl }
-            .map { it as MessageEventImpl }
-
-    val finishEvents: List<FinishBuildEventImpl>
-        get() = events.filterIsInstance<FinishBuildEventImpl>()
-
-    fun clear() {
-        recorded.clear()
     }
 }
 
@@ -133,7 +76,7 @@ class TcBuildEventEmitter(
 ) {
 
     /**
-     * Emits a [StartBuildEventImpl] backed by a [DefaultBuildDescriptor].
+     * Emits a [StartBuildEvent] backed by a [DefaultBuildDescriptor].
      */
     fun startBuild(
         title: String,
@@ -141,7 +84,7 @@ class TcBuildEventEmitter(
         message: String = "Building TwinCAT PLC project...",
         activateToolWindowWhenAdded: Boolean = true,
         activateToolWindowWhenFailed: Boolean = true,
-    ): StartBuildEventImpl {
+    ): StartBuildEvent {
         val startTime = clock()
         val descriptor = DefaultBuildDescriptor(
             buildId,
@@ -152,35 +95,37 @@ class TcBuildEventEmitter(
         descriptor.setActivateToolWindowWhenAdded(activateToolWindowWhenAdded)
         descriptor.setActivateToolWindowWhenFailed(activateToolWindowWhenFailed)
 
-        val event = StartBuildEventImpl(descriptor, message)
+        val event = StartBuildEvent.builder(message, descriptor).build()
         sink.onEvent(buildId, event)
         return event
     }
 
     /**
-     * Emits a live compiler output line as an [OutputBuildEventImpl] on stdout or stderr.
+     * Emits a live compiler output line as an [OutputBuildEvent] on stdout or stderr.
      */
     fun emitOutput(
         line: String,
         isStdErr: Boolean = false,
         appendNewline: Boolean = true,
-    ): OutputBuildEventImpl {
-        val normalized = if (appendNewline && !line.endsWith("\n")) "$line\n" else line
+    ): OutputBuildEvent {
         val outputType = if (isStdErr) ProcessOutputType.STDERR else ProcessOutputType.STDOUT
-        val event = OutputBuildEventImpl(buildId, normalized, outputType)
-        sink.onEvent(buildId, event)
-        return event
+        return emitOutput(line, outputType, appendNewline)
     }
 
     /**
-     * Emits a system-level status output line as an [OutputBuildEventImpl] with [ProcessOutputType.SYSTEM].
+     * Emits a system-level status output line as an [OutputBuildEvent] with [ProcessOutputType.SYSTEM].
      */
     fun emitSystemOutput(
         line: String,
         appendNewline: Boolean = true,
-    ): OutputBuildEventImpl {
+    ): OutputBuildEvent = emitOutput(line, ProcessOutputType.SYSTEM, appendNewline)
+
+    private fun emitOutput(line: String, outputType: ProcessOutputType, appendNewline: Boolean): OutputBuildEvent {
         val normalized = if (appendNewline && !line.endsWith("\n")) "$line\n" else line
-        val event = OutputBuildEventImpl(buildId, normalized, ProcessOutputType.SYSTEM)
+        val event = OutputBuildEvent.builder(normalized)
+            .withParentId(buildId)
+            .withOutputType(outputType)
+            .build()
         sink.onEvent(buildId, event)
         return event
     }
@@ -189,48 +134,30 @@ class TcBuildEventEmitter(
      * Emits a normalized and source-mapped PLC compiler diagnostic.
      *
      * When [mapped] has a resolved [MappedDiagnosticLocation.filePath], emits a clickable
-     * [FileMessageEventImpl] whose [FilePosition] converts the 1-based [MappedDiagnosticLocation.stLine]
+     * [FileMessageEvent] whose [FilePosition] converts the 1-based [MappedDiagnosticLocation.stLine]
      * and [MappedDiagnosticLocation.stColumn] to 0-based IntelliJ coordinates.
-     * Otherwise, emits a project-level [MessageEventImpl].
+     * Otherwise, emits a project-level [MessageEvent].
      */
     fun emitDiagnostic(
         mapped: MappedDiagnosticLocation,
         group: String = DEFAULT_DIAGNOSTIC_GROUP,
-    ): MessageEventImpl {
+    ): MessageEvent {
         val kind = toMessageEventKind(mapped.diagnostic.severity)
         val summaryMessage = formatDiagnosticMessage(mapped.diagnostic)
         val detailedMessage = formatDiagnosticDetails(mapped)
         val resolvedPath = mapped.filePath
 
         if (resolvedPath != null) {
-            val zeroBasedLine = (mapped.stLine - 1).coerceAtLeast(0)
-            val zeroBasedColumn = (mapped.stColumn - 1).coerceAtLeast(0)
-            val position = FilePosition(resolvedPath.toFile(), zeroBasedLine, zeroBasedColumn)
-            val event = FileMessageEventImpl(
-                buildId,
-                kind,
-                group,
-                summaryMessage,
-                detailedMessage,
-                position,
+            return emitFileMessage(
+                kind, resolvedPath, mapped.stLine, mapped.stColumn, summaryMessage, detailedMessage, group,
             )
-            sink.onEvent(buildId, event)
-            return event
         }
 
-        val event = MessageEventImpl(
-            buildId,
-            kind,
-            group,
-            summaryMessage,
-            detailedMessage,
-        )
-        sink.onEvent(buildId, event)
-        return event
+        return emitMessage(kind, summaryMessage, detailedMessage, group)
     }
 
     /**
-     * Convenience helper emitting a clickable [FileMessageEventImpl] from 1-based ST line & column coordinates.
+     * Convenience helper emitting a clickable [FileMessageEvent] from 1-based ST line & column coordinates.
      */
     fun emitFileMessage(
         kind: MessageEvent.Kind,
@@ -240,98 +167,88 @@ class TcBuildEventEmitter(
         message: String,
         detailedMessage: String? = null,
         group: String = DEFAULT_DIAGNOSTIC_GROUP,
-    ): FileMessageEventImpl {
+    ): MessageEvent {
         val zeroBasedLine = (oneBasedLine - 1).coerceAtLeast(0)
         val zeroBasedColumn = (oneBasedColumn - 1).coerceAtLeast(0)
-        val position = FilePosition(filePath.toFile(), zeroBasedLine, zeroBasedColumn)
-        val event = FileMessageEventImpl(
-            buildId,
-            kind,
-            group,
-            message.ifBlank { "TwinCAT PLC diagnostic" },
-            detailedMessage,
-            position,
-        )
+        val position = FilePosition(filePath, zeroBasedLine, zeroBasedColumn)
+        val event = MessageEvent.builder(message.ifBlank { "TwinCAT PLC diagnostic" }, kind)
+            .withParentId(buildId)
+            .withGroup(group)
+            .withDescription(detailedMessage)
+            .withFilePosition(position)
+            .build()
         sink.onEvent(buildId, event)
         return event
     }
 
     /**
-     * Emits a project-level [MessageEventImpl] without a file position.
+     * Emits a project-level [MessageEvent] without a file position.
      */
     fun emitMessage(
         kind: MessageEvent.Kind,
         message: String,
         detailedMessage: String? = null,
         group: String = DEFAULT_DIAGNOSTIC_GROUP,
-    ): MessageEventImpl {
-        val event = MessageEventImpl(
-            buildId,
-            kind,
-            group,
-            message.ifBlank { "TwinCAT PLC diagnostic" },
-            detailedMessage,
-        )
+    ): MessageEvent {
+        val event = MessageEvent.builder(message.ifBlank { "TwinCAT PLC diagnostic" }, kind)
+            .withParentId(buildId)
+            .withGroup(group)
+            .withDescription(detailedMessage)
+            .build()
         sink.onEvent(buildId, event)
         return event
     }
 
     /**
-     * Emits a [FinishBuildEventImpl] with a [SuccessResultImpl].
+     * Emits a [FinishBuildEvent] with a [SuccessResultImpl].
      */
     fun finishSuccess(
         message: String = "TwinCAT PLC build succeeded",
         isUpToDate: Boolean = false,
-    ): FinishBuildEventImpl {
-        val event = FinishBuildEventImpl(
+    ): FinishBuildEvent {
+        val event = FinishBuildEvent.builder(
             buildId,
-            null,
-            clock(),
             message.ifBlank { "TwinCAT PLC build succeeded" },
             SuccessResultImpl(isUpToDate),
-        )
+        ).withTime(clock()).build()
         sink.onEvent(buildId, event)
         return event
     }
 
     /**
-     * Emits a [FinishBuildEventImpl] with a [FailureResultImpl].
+     * Emits a [FinishBuildEvent] with a [FailureResultImpl].
      */
     fun finishFailure(
         message: String = "TwinCAT PLC build failed",
         failureMessage: String? = null,
         throwable: Throwable? = null,
-    ): FinishBuildEventImpl {
+    ): FinishBuildEvent {
         val result = when {
             failureMessage != null && throwable != null -> FailureResultImpl(failureMessage, throwable)
             throwable != null -> FailureResultImpl(throwable)
             failureMessage != null -> FailureResultImpl(failureMessage)
             else -> FailureResultImpl()
         }
-        val event = FinishBuildEventImpl(
+        val event = FinishBuildEvent.builder(
             buildId,
-            null,
-            clock(),
             message.ifBlank { "TwinCAT PLC build failed" },
             result,
-        )
+        ).withTime(clock()).build()
         sink.onEvent(buildId, event)
         return event
     }
 
     /**
-     * Emits a [FinishBuildEventImpl] with a [SkippedResultImpl] representing a cancelled build.
+     * Emits a [FinishBuildEvent] with a [SkippedResultImpl] representing a cancelled build.
      */
     fun finishCancelled(
         message: String = "TwinCAT PLC build cancelled",
-    ): FinishBuildEventImpl {
-        val event = FinishBuildEventImpl(
+    ): FinishBuildEvent {
+        val event = FinishBuildEvent.builder(
             buildId,
-            null,
-            clock(),
             message.ifBlank { "TwinCAT PLC build cancelled" },
             SkippedResultImpl(),
-        )
+        ).withTime(clock()).build()
         sink.onEvent(buildId, event)
         return event
     }

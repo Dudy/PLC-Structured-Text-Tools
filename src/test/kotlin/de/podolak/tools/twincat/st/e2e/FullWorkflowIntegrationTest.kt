@@ -1,8 +1,8 @@
 package de.podolak.tools.twincat.st.e2e
 
 import com.intellij.build.events.MessageEvent
-import com.intellij.build.events.impl.FailureResultImpl
-import com.intellij.build.events.impl.SuccessResultImpl
+import com.intellij.build.events.FailureResult
+import com.intellij.build.events.SuccessResult
 import com.intellij.lang.LanguageNamesValidation
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.command.WriteCommandAction
@@ -341,7 +341,7 @@ class FullWorkflowIntegrationTest {
                 assertNotNull(cleanOutcome.buildResult)
                 assertTrue(cleanOutcome.buildResult!!.success)
                 assertEquals(1, sink.finishEvents.size)
-                assertInstanceOf(SuccessResultImpl::class.java, sink.finishEvents.single().result)
+                assertInstanceOf(SuccessResult::class.java, sink.finishEvents.single().result)
 
                 // Now inject a compiler diagnostic inside FB_ConveyorDrive.Reset via projected ST edit & flush
                 val origFbSt = onEdt { fbEditor.getStDocument().text }
@@ -388,7 +388,7 @@ class FullWorkflowIntegrationTest {
                 assertEquals(fbPath.toFile(), buildErrorEvent.filePosition.file)
                 assertEquals(expectedLine1 - 1, buildErrorEvent.filePosition.startLine)
                 assertEquals(expectedCol1 - 1, buildErrorEvent.filePosition.startColumn)
-                assertInstanceOf(FailureResultImpl::class.java, sink.finishEvents.single().result)
+                assertInstanceOf(FailureResult::class.java, sink.finishEvents.single().result)
             } finally {
                 registry.dispose()
             }

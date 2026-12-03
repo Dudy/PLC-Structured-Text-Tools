@@ -167,15 +167,12 @@ internal class TcFallbackStFileEditor(
     private val disposed = AtomicBoolean(false)
 
     init {
-        putUserData(FileEditor.FILE_KEY, backingFile)
         putUserData(TcVirtualStFile.BACKING_FILE_KEY, backingFile)
         putUserData(TcVirtualStFile.BACKING_PATH_KEY, TcVirtualStFile.normalizePath(backingFile.path))
         putUserData(TcVirtualStFile.BACKING_XML_FILE_KEY, backingFile)
     }
 
     override fun getEditor(): Editor = delegate.editor
-
-    override fun isEditorLoaded(): Boolean = delegate.isEditorLoaded
 
     override fun getComponent(): JComponent = delegate.component
 

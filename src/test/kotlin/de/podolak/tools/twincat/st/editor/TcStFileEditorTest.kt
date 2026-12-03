@@ -3,6 +3,7 @@ package de.podolak.tools.twincat.st.editor
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.editor.FoldRegion
 import com.intellij.openapi.editor.LogicalPosition
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorPolicy
@@ -313,11 +314,22 @@ class TcStFileEditorTest {
             val targetZeroCol = stLines[targetZeroLine].indexOf("Reset();")
             assertTrue(targetZeroCol >= 0)
 
-            // Switch to Raw XML tab first to verify navigateToStLine switches back to tab 0
+            // Navigation switches from Raw XML and unfolds the destination line.
             runOnEdt {
+                val stEditor = editor.getTextEditor().editor
+                val document = stEditor.document
+                val folding = stEditor.foldingModel
+                val foldedLine = document.getLineStartOffset(targetZeroLine)
+                lateinit var region: FoldRegion
+                folding.runBatchFoldingOperation {
+                    region = requireNotNull(folding.addFoldRegion(foldedLine, document.getLineEndOffset(targetZeroLine), "..."))
+                    region.isExpanded = false
+                }
+                assertFalse(region.isExpanded)
                 editor.getTabbedPane().selectedIndex = TcStFileEditor.RAW_XML_TAB_INDEX
                 assertEquals(TcStFileEditor.RAW_XML_TAB_INDEX, editor.getTabbedPane().selectedIndex)
                 editor.navigateToStLine(targetZeroLine + 1, targetZeroCol + 1)
+                assertTrue(region.isExpanded)
             }
 
             assertEquals(TcStFileEditor.ST_TAB_INDEX, editor.getTabbedPane().selectedIndex)

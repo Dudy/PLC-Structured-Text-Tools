@@ -1,10 +1,10 @@
 package de.podolak.tools.twincat.st.build
 
+import com.intellij.build.events.FailureResult
+import com.intellij.build.events.FileMessageEvent
 import com.intellij.build.events.MessageEvent
-import com.intellij.build.events.impl.FailureResultImpl
-import com.intellij.build.events.impl.FileMessageEventImpl
-import com.intellij.build.events.impl.SkippedResultImpl
-import com.intellij.build.events.impl.SuccessResultImpl
+import com.intellij.build.events.SkippedResult
+import com.intellij.build.events.SuccessResult
 import com.intellij.execution.configurations.RuntimeConfigurationError
 import com.intellij.execution.process.ProcessEvent
 import com.intellij.execution.process.ProcessListener
@@ -16,6 +16,7 @@ import com.intellij.task.BuildTask
 import com.intellij.task.ModuleBuildTask
 import com.intellij.task.ProjectModelBuildTask
 import com.intellij.task.ProjectTask
+import com.intellij.testFramework.TestApplicationManager
 import com.intellij.task.TaskRunnerResults
 import com.intellij.util.xmlb.XmlSerializer
 import de.podolak.tools.twincat.st.compiler.CompilerBackendMode
@@ -51,6 +52,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.lang.reflect.Proxy
@@ -65,6 +67,14 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 class TcBuildSystemTest {
+
+    companion object {
+        @JvmStatic
+        @BeforeAll
+        fun initializeApplication() {
+            TestApplicationManager.getInstance()
+        }
+    }
 
     // =========================================================================
     // Test Fixtures & Fakes
@@ -263,7 +273,7 @@ class TcBuildSystemTest {
     // =========================================================================
 
     @Test
-    fun `TcBuildEventEmitter emits StartBuildEventImpl with DefaultBuildDescriptor metadata`() {
+    fun `TcBuildEventEmitter emits StartBuildEvent with DefaultBuildDescriptor metadata`() {
         val sink = RecordingBuildSink()
         val emitter = TcBuildEventEmitter(
             sink = sink,
@@ -288,7 +298,7 @@ class TcBuildSystemTest {
     }
 
     @Test
-    fun `TcBuildEventEmitter emits stdout, stderr, and system OutputBuildEventImpl lines with newline normalization`() {
+    fun `TcBuildEventEmitter emits stdout, stderr, and system OutputBuildEvent lines with newline normalization`() {
         val sink = RecordingBuildSink()
         val emitter = TcBuildEventEmitter(sink = sink, buildId = "build-out")
 
@@ -340,7 +350,7 @@ class TcBuildSystemTest {
         )
 
         val emitted = emitter.emitDiagnostic(mapped)
-        val fileEvent = assertInstanceOf(FileMessageEventImpl::class.java, emitted)
+        val fileEvent = assertInstanceOf(FileMessageEvent::class.java, emitted)
 
         assertEquals(1, sink.fileMessageEvents.size)
         assertEquals(0, sink.projectMessageEvents.size)
@@ -356,13 +366,13 @@ class TcBuildSystemTest {
 
         // Boundary check: 1-based line <= 1 and column <= 1 clamp cleanly to 0-based 0, 0
         val boundaryMapped = mapped.copy(stLine = 0, stColumn = 0)
-        val boundaryEvent = assertInstanceOf(FileMessageEventImpl::class.java, emitter.emitDiagnostic(boundaryMapped))
+        val boundaryEvent = assertInstanceOf(FileMessageEvent::class.java, emitter.emitDiagnostic(boundaryMapped))
         assertEquals(0, boundaryEvent.filePosition.startLine)
         assertEquals(0, boundaryEvent.filePosition.startColumn)
     }
 
     @Test
-    fun `TcBuildEventEmitter emits pathless MessageEventImpl for project-level diagnostics and maps all severities`() {
+    fun `TcBuildEventEmitter emits pathless MessageEvent for project-level diagnostics and maps all severities`() {
         val sink = RecordingBuildSink()
         val emitter = TcBuildEventEmitter(sink = sink, buildId = "build-sev")
 
@@ -416,26 +426,26 @@ class TcBuildSystemTest {
     }
 
     @Test
-    fun `TcBuildEventEmitter emits SuccessResultImpl, FailureResultImpl, and SkippedResultImpl finish events`() {
+    fun `TcBuildEventEmitter emits SuccessResult, FailureResult, and SkippedResult finish events`() {
         val sink = RecordingBuildSink()
         var now = 1000L
         val emitter = TcBuildEventEmitter(sink = sink, buildId = "build-fin", clock = { now })
 
         now = 2000L
         val okEvent = emitter.finishSuccess("All good", isUpToDate = true)
-        val okResult = assertInstanceOf(SuccessResultImpl::class.java, okEvent.result)
+        val okResult = assertInstanceOf(SuccessResult::class.java, okEvent.result)
         assertTrue(okResult.isUpToDate)
         assertEquals(2000L, okEvent.eventTime)
 
         now = 3000L
         val failEvent = emitter.finishFailure("Build failed", failureMessage = "2 errors")
-        val failResult = assertInstanceOf(FailureResultImpl::class.java, failEvent.result)
+        val failResult = assertInstanceOf(FailureResult::class.java, failEvent.result)
         assertEquals(1, failResult.failures.size)
         assertEquals("2 errors", failResult.failures.single().message)
 
         now = 4000L
         val cancelEvent = emitter.finishCancelled("Cancelled by user")
-        assertInstanceOf(SkippedResultImpl::class.java, cancelEvent.result)
+        assertInstanceOf(SkippedResult::class.java, cancelEvent.result)
         assertEquals("Cancelled by user", cancelEvent.message)
         assertEquals(3, sink.finishEvents.size)
     }
@@ -487,7 +497,7 @@ class TcBuildSystemTest {
         assertEquals(ws.plcProjPath.toString(), backend.buildRequests.single().plcProjPath)
         assertEquals(1, sink.startEvents.size)
         assertEquals(1, sink.finishEvents.size)
-        assertInstanceOf(SuccessResultImpl::class.java, sink.finishEvents.single().result)
+        assertInstanceOf(SuccessResult::class.java, sink.finishEvents.single().result)
     }
 
     @Test
@@ -540,7 +550,7 @@ class TcBuildSystemTest {
         assertEquals(6, syncEvent.filePosition.startColumn)
 
         assertEquals(1, sink.finishEvents.size)
-        assertInstanceOf(FailureResultImpl::class.java, sink.finishEvents.single().result)
+        assertInstanceOf(FailureResult::class.java, sink.finishEvents.single().result)
     }
 
     @Test
@@ -607,7 +617,7 @@ class TcBuildSystemTest {
         assertTrue(sink.outputEvents.isNotEmpty())
         assertTrue(streamedLines.any { it.contains("FB_Conveyor.TcPOU") })
         assertEquals(1, sink.finishEvents.size)
-        assertInstanceOf(SuccessResultImpl::class.java, sink.finishEvents.single().result)
+        assertInstanceOf(SuccessResult::class.java, sink.finishEvents.single().result)
     }
 
     @Test
@@ -701,7 +711,7 @@ class TcBuildSystemTest {
             assertTrue(outcome.buildResult!!.success)
             assertEquals(1, sink.startEvents.size)
             assertEquals(1, sink.finishEvents.size)
-            assertInstanceOf(SuccessResultImpl::class.java, sink.finishEvents.single().result)
+            assertInstanceOf(SuccessResult::class.java, sink.finishEvents.single().result)
         } finally {
             registry.dispose()
         }
@@ -763,7 +773,7 @@ class TcBuildSystemTest {
         assertEquals(expectedOneBasedColumn - 1, event.filePosition.startColumn)
 
         assertEquals(1, sink.finishEvents.size)
-        assertInstanceOf(FailureResultImpl::class.java, sink.finishEvents.single().result)
+        assertInstanceOf(FailureResult::class.java, sink.finishEvents.single().result)
     }
 
     @Test
@@ -949,7 +959,7 @@ class TcBuildSystemTest {
         assertTrue(outcome.isAborted)
         assertEquals(TaskRunnerResults.ABORTED, outcome.toTaskRunnerResult())
         assertEquals(1, sink.finishEvents.size)
-        assertInstanceOf(SkippedResultImpl::class.java, sink.finishEvents.single().result)
+        assertInstanceOf(SkippedResult::class.java, sink.finishEvents.single().result)
     }
 
     @Test
@@ -972,7 +982,7 @@ class TcBuildSystemTest {
 
         assertEquals(TcBuildOutcomeStatus.ABORTED, outcome.status)
         assertEquals(0, backend.buildRequests.size)
-        assertInstanceOf(SkippedResultImpl::class.java, sink.finishEvents.single().result)
+        assertInstanceOf(SkippedResult::class.java, sink.finishEvents.single().result)
     }
 
     @Test
@@ -1041,7 +1051,7 @@ class TcBuildSystemTest {
         assertNotNull(outcome)
         assertEquals(TcBuildOutcomeStatus.ABORTED, outcome.status)
         assertEquals(TaskRunnerResults.ABORTED, outcome.toTaskRunnerResult())
-        assertInstanceOf(SkippedResultImpl::class.java, sink.finishEvents.single().result)
+        assertInstanceOf(SkippedResult::class.java, sink.finishEvents.single().result)
     }
 
     @Test

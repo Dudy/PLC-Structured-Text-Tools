@@ -32,6 +32,7 @@ import com.intellij.openapi.fileTypes.UnknownFileType
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.pom.Navigatable
@@ -181,7 +182,6 @@ class TcStFileEditor(
             add(tabbedPane, BorderLayout.CENTER)
         }
 
-        putUserData(FileEditor.FILE_KEY, backingFile)
         putUserData(TcVirtualStFile.BACKING_FILE_KEY, backingFile)
         putUserData(TcVirtualStFile.BACKING_PATH_KEY, backingFilePath)
         putUserData(TcVirtualStFile.BACKING_XML_FILE_KEY, backingFile)
@@ -517,8 +517,6 @@ class TcStFileEditor(
 
     override fun getEditor(): Editor = stTextEditor.editor
 
-    override fun isEditorLoaded(): Boolean = stTextEditor.isEditorLoaded
-
     override fun getComponent(): JComponent = rootComponent
 
     override fun getPreferredFocusedComponent(): JComponent? =
@@ -657,8 +655,7 @@ class TcStFileEditor(
         stEditor.caretModel.removeSecondaryCarets()
         stEditor.caretModel.moveToLogicalPosition(targetPos)
         stEditor.selectionModel.removeSelection()
-        OpenFileDescriptor.unfoldCurrentLine(stEditor)
-        stEditor.scrollingModel.scrollToCaret(ScrollType.CENTER)
+        revealCaretLine(stEditor)
     }
 
     private fun navigateToDescriptor(descriptor: OpenFileDescriptor) {
@@ -673,9 +670,23 @@ class TcStFileEditor(
             stEditor.caretModel.removeSecondaryCarets()
             stEditor.caretModel.moveToOffset(targetOffset)
             stEditor.selectionModel.removeSelection()
-            OpenFileDescriptor.unfoldCurrentLine(stEditor)
-            stEditor.scrollingModel.scrollToCaret(ScrollType.CENTER)
+            revealCaretLine(stEditor)
         }
+    }
+
+    private fun revealCaretLine(editor: Editor) {
+        val document = editor.document
+        val line = document.getLineNumber(editor.caretModel.offset)
+        val range = TextRange(document.getLineStartOffset(line), document.getLineEndOffset(line))
+        val folding = editor.foldingModel
+        folding.runBatchFoldingOperation {
+            folding.allFoldRegions.forEach { region ->
+                if (!region.isExpanded && range.intersects(region)) {
+                    region.isExpanded = true
+                }
+            }
+        }
+        editor.scrollingModel.scrollToCaret(ScrollType.CENTER)
     }
 
     private fun refreshRawXmlViewer(xmlBytes: ByteArray) {

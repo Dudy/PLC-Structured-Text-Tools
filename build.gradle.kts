@@ -62,6 +62,7 @@ intellijPlatform {
             FailureLevel.COMPATIBILITY_PROBLEMS,
             FailureLevel.INVALID_PLUGIN,
             FailureLevel.MISSING_DEPENDENCIES,
+            FailureLevel.INTERNAL_API_USAGES,
             FailureLevel.NOT_DYNAMIC,
             FailureLevel.OVERRIDE_ONLY_API_USAGES,
             FailureLevel.NON_EXTENDABLE_API_USAGES,

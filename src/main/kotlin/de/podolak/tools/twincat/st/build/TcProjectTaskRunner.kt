@@ -154,17 +154,17 @@ data class TcBuildExecutionOutcome(
  * Build/Rebuild actions) and [TcRunConfiguration] (Run/Deploy configurations).
  *
  * Responsibilities:
- * 1. Emits [StartBuildEventImpl] to the configured [TcBuildSink] (`BuildViewManager` in IDE).
+ * 1. Emits a start event to the configured [TcBuildSink] (`BuildViewManager` in IDE).
  * 2. Executes pre-build ST->XML flush via [TcDocumentSyncApi] (respecting
  *    [TcSettingsState.flushStToXmlBeforeBuild]) and aborts cleanly with clickable
- *    [com.intellij.build.events.impl.FileMessageEventImpl] diagnostics if any buffer has a
+ *    [com.intellij.build.events.FileMessageEvent] diagnostics if any buffer has a
  *    [TcSyncStatus.STRUCTURAL_ERROR] or flush failure.
  * 3. Saves open IntelliJ documents via [saveAllDocuments].
  * 4. Executes the active [PlcCompilerBackend], streaming live output lines and propagating cancellation.
  * 5. Normalizes and deduplicates structured + raw-output diagnostics via [CompilerOutputParser],
  *    maps every diagnostic to exact 1-based ST coordinates via [DiagnosticLocationMapper] (preferring
  *    live open-editor [StXmlSourceMap]s from [TcDocumentSyncApi] over disk XML), emits clickable
- *    0-based [com.intellij.build.events.impl.FileMessageEventImpl]s, and finishes the build event.
+ *    0-based [com.intellij.build.events.FileMessageEvent]s, and finishes the build event.
  */
 class TcBuildOrchestrator(
     private val backendProvider: () -> PlcCompilerBackend,
@@ -308,7 +308,7 @@ class TcBuildOrchestrator(
             )
             val mappedDiagnostics = mapper.mapAll(mergedDiagnostics)
 
-            // Step 5: Emit clickable FileMessageEventImpl / project-level MessageEventImpl
+            // Step 5: Emit clickable file diagnostics and project-level messages
             for (mapped in mappedDiagnostics) {
                 emitter.emitDiagnostic(mapped)
             }
@@ -702,7 +702,8 @@ class TcProjectTaskRunner : ProjectTaskRunner() {
         val cancellationToken = TcBuildCancellationToken()
         val orchestrator = TcBuildOrchestrator.forProject(project)
 
-        val progressManager = ProgressManager.getInstanceOrNull()
+        val app = ApplicationManager.getApplication()
+        val progressManager = app?.getService(ProgressManager::class.java)
         if (progressManager != null) {
             val backgroundTask = object : Task.Backgroundable(project, taskTitle, true) {
                 override fun run(indicator: ProgressIndicator) {
@@ -768,7 +769,6 @@ class TcProjectTaskRunner : ProjectTaskRunner() {
                     completePromise(promise, TaskRunnerResults.FAILURE)
                 }
             }
-            val app = ApplicationManager.getApplication()
             if (app != null) {
                 app.executeOnPooledThread(runner)
             } else {
